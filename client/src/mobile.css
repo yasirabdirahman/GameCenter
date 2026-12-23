@@ -1,0 +1,23 @@
+.mobileRef {
+  display: none;
+}
+@media (max-width: 580px) {
+  .panel .mobileRef {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .station .details .timer::after {
+    content: '·';
+    margin-inline: 2px;
+  }
+  .panel th:nth-child(4)::after {
+    content: ' (SLSH)';
+    font-size: 10px;
+  }
+  .metric .value small {
+    display: inline;
+    font-size: 9px;
+  }
+}

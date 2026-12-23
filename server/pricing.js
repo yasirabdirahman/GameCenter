@@ -1,0 +1,12 @@
+export function price(session, matches) {
+  const totals = { A: 0, B: 0 }
+  const scores = matches.map((m, i) => {
+    const amount = session.activity === 'PS5' && (i + 1) % 4 === 0 ? 0 : session.rate
+    totals[session.single_bill ? 'A' : m.loser] += amount
+    return { ...m, amount }
+  })
+  return { matches: scores, totals }
+}
+const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Mogadishu' })
+export const day = (value) => localDay.format(new Date(value))
+export const sum = (list, fn) => list.reduce((a, b) => a + fn(b), 0)
