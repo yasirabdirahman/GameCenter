@@ -18,8 +18,8 @@ function staffSetup(id) {
   )
 }
 
-/** @param {{local?: boolean, path?: string, url?: string, ca?: string}} [options] */
-export async function database({ local = false, path, url, ca } = {}) {
+/** @param {{local?: boolean, path?: string, url?: string, ca?: string, serverless?: boolean}} [options] */
+export async function database({ local = false, path, url, ca, serverless = false } = {}) {
   if (local) {
     if (path) await mkdir(path, { recursive: true })
     const { PGlite } = await import('@electric-sql/pglite')
@@ -85,8 +85,8 @@ export async function database({ local = false, path, url, ca } = {}) {
     address.searchParams.delete(key)
   const pool = new pg.Pool({
     connectionString: address.href,
-    max: 5,
-    idleTimeoutMillis: 60000,
+    max: serverless ? 2 : 5,
+    idleTimeoutMillis: serverless ? 5000 : 60000,
     connectionTimeoutMillis: 10000,
     ssl: { rejectUnauthorized: true, ca: ca?.replaceAll('\\n', '\n') },
   })

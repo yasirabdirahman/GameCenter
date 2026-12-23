@@ -1,0 +1,17 @@
+.env*
+*.env
+*.env.*
+.local/
+*.log
+*.key
+*.pem
+*.crt
+*.pfx
+*credentials*.json
+*accounts.json
+preview/
+test-results/
+tests/
+supabase/
+dist/
+node_modules/

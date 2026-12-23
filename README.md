@@ -9,6 +9,14 @@ A React dashboard for a single PS5 and pool center. Express handles the business
 - **Cups** lets the owner set a fee in SLSH and 2–256 players or teams. Register each entry with a customer, start the full Cup, choose the two competitors and select **Winner** or **Eliminate**. Review both names before confirming. Results are final. The last unpaired competitor automatically advances. Existing Cups without a size have a **Set size** button.
 - For a single customer with several sessions, select the same payer on each checkout and leave the unpaid amount outstanding. Use **Customers → customer → Pay all outstanding bills**, review the games and amounts, select a method and confirm. The total includes any outstanding Cup entries. Uncheck any bill to exclude it. For walk-ins use **Bills → Pay multiple bills** and select the correct bill numbers manually. Reopened bills must be closed first. A payment can cover up to 200 bills.
 
+## Deploy to Vercel
+
+1. Import the repository at its root with the **Vite** preset and Node.js 24.x. The build command is `npm run build` and the output directory is `dist`. The API runs in `api/express.js` as one Node function. Vercel routes browser refreshes to the React application.
+2. Set only `SUPABASE_URL` (project origin), `SUPABASE_PUBLISHABLE_KEY`, `DATABASE_URL` (restricted pooler login), `DATABASE_CA` (PEM with literal `\n` line breaks) and `PIN_SECRET` (same private value for the same database). Use the intended deployment environment. Keep production credentials out of pull request previews. Never import the full setup file or use a `VITE_` prefix for private values.
+3. Deploy or redeploy after changing settings. Check `/api/health` for JSON, verify sign-in and reload `/sessions`. A 503 at startup means the function could not verify configuration or database access.
+
+Use a dedicated production database for live payments. Before opening access, rotate disclosed credentials, restrict public signup and configure shared PIN rate limiting across function instances. The built-in limit is per instance.
+
 ## Open the configured Supabase staging site on this PC
 
 **Start both services on Windows.** Double-click [Start Game Center.cmd](Start%20Game%20Center.cmd) or run `npm.cmd run dev` in this folder. Leave the window open. Once the API is running, open [the dashboard](http://127.0.0.1:5173). This reuses a running port 3000 server. Otherwise it starts staging using the private configuration on this PC. An internet connection is required. If the browser was already showing an error, refresh it.

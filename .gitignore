@@ -35,4 +35,5 @@ supabase/.branches/
 *.log
 test-results/
 .local/
+.vercel/
 supabase/.temp/
