@@ -5,7 +5,7 @@
 | Check | Verified result | Remaining verification |
 | --- | --- | --- |
 | Production build | Passed with Vite | Hosted HTTPS and runtime settings |
-| Unit and API tests | 23 passed locally, including two parent tests. Covered CRUD, database restart, staff access, role downgrade and retry, rollback, duplicate requests and reporting dates | Operating-day trial |
+| Unit and API tests | 24 passed locally, including two parent tests. Covered CRUD, database restart, staff access, role downgrade and retry, rollback, duplicate requests and reporting dates | Operating-day trial |
 | Hosted staging | Five migrations, Supabase owner login, employee PIN and RLS enabled on 22 tables. Four write races passed on the previous build. Chrome passed on ports 5173 and 3000 | Disable public signup and recheck. Verify staff provisioning via the Admin API separately |
 | Chrome layout checks | Owner at 1440 and 390 pixels, employee at 1280 and 360 pixels passed | Physical phone and laptop on the same hosted database |
 | Browser checkout | PS5, pool 1v1, pool 2v2, Cup registration, partial payment and report totals passed on an isolated database | End-of-day reconciliation against real cash and wallet records |
@@ -17,6 +17,13 @@ See the [QA report](TEST_REPORT.md) for commands, acceptance results, fixes and 
 Use [ARCHITECTURE.md](ARCHITECTURE.md) for the design and database relationships. Work through the phases in order. Each phase ends with a check you can demonstrate before continuing. The FR numbers refer to the Game Center PRD v1.0.
 
 **First working milestone — finish phases 1–3.** An employee records four PS5 matches on a phone, selects customers and checks out. The owner opens the same bills on a laptop and collects the remaining debt. Leave pool, Cups and reports until this works.
+
+## Netlify hosting
+
+- [x] Configure the Vite build, Express function, API routing and React refresh fallback.
+- [x] Exercise direct and rewritten function paths, owner and employee permissions, PIN logout and shared database reads locally.
+- [ ] Verify the deployed site, function environment, protected routes and deep links on a Netlify domain.
+- [ ] Confirm production isolation and shared rate limiting before accepting real payments.
 
 ## Operations update · 2026-12-23
 

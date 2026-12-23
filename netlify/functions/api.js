@@ -1,5 +1,6 @@
-import { createApp } from '../server/app.js'
-import { database, verifyRuntime } from '../server/db.js'
+import { createApp } from '../../server/app.js'
+import { database, verifyRuntime } from '../../server/db.js'
+import { netlifyAdapter } from '../../server/netlify.js'
 
 // Share startup checks and a small pool across requests on a warm instance.
 let startup
@@ -20,23 +21,25 @@ async function initialize() {
   const db = await database({ url: env.DATABASE_URL, ca: env.DATABASE_CA, serverless: true })
   try {
     await db.tx(verifyRuntime)
-    const app = createApp(db, { url, key })
-    app.set('trust proxy', 1)
-    return app
+    return netlifyAdapter(createApp(db, { url, key }))
   } catch (error) {
     await db.close()
     throw error
   }
 }
 
-export default async function handler(req, res) {
+export async function handler(event, context) {
+  context.callbackWaitsForEmptyEventLoop = false
   startup ??= initialize().catch((error) => {
     startup = undefined
     console.error('Game Center startup failed', error.code || error.name)
     return null
   })
-  const app = await startup
-  if (app) return app(req, res)
-  res.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-  res.end(JSON.stringify({ error: 'API unavailable. Check server settings and database access.' }))
+  const invoke = await startup
+  if (invoke) return invoke(event, context)
+  return {
+    statusCode: 503,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    body: JSON.stringify({ error: 'API unavailable. Check server settings and database access.' }),
+  }
 }

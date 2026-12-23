@@ -1,5 +1,12 @@
 # Game Center QA report
 
+## Netlify adapter
+
+- All 24 Node tests, type checking, lint, the production frontend build and Chrome checkout tests passed locally.
+- Direct and rewritten function paths handled login, PIN sessions, permissions, a queue write and logout on isolated data. A local invocation of the bundled handler returned 200 for configuration and database health against staging and 401 for an anonymous dashboard request.
+- An initial database connection failed with 503. A retry passed. The first ESM bundle failed on a dynamic dependency import. Externalizing Node dependencies fixed it. Deliberately omitting the PIN secret returned 503 and retrying with the correct settings recovered.
+- These checks cover the local adapter and bundle. Verify the hosted redirects, function configuration and access controls on the deployed domain separately.
+
 ## Waiting lists, manual Cups, employee PINs and combined payments · 2026-12-23
 
 The [fifth migration](supabase/migrations/20261223085239_center_operations.sql) was applied to the configured Supabase staging project. PostgreSQL reported RLS enabled on all 22 application tables. The local Express and Vite endpoints both returned HTTP 200 for health and configuration checks after startup. Production remains unverified.

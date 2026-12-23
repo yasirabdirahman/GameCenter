@@ -36,4 +36,5 @@ supabase/.branches/
 test-results/
 .local/
 .vercel/
+.netlify/
 supabase/.temp/

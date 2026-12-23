@@ -4,6 +4,10 @@ Implementation reference for PRD v1.0 · Single center · One owner and multiple
 
 **One React application, one Express API and one PostgreSQL database.** See [README.md](README.md) for local and hosted setup and [TASKS.md](TASKS.md) for the verification checklist. The hosted target is Supabase. Local development uses the same business migration with PGlite, an embedded PostgreSQL engine. Preview records live only in a separate local database.
 
+## Netlify hosting
+
+Netlify builds the Vite application into `dist`. Requests to `/api/*` go to one Netlify Function in `netlify/functions/api.js`. The adapter in `server/netlify.js` handles the direct function URL and the rewritten path. The function uses the same Express routes, authentication and PostgreSQL checks as the local server. Each warm instance reuses a pool of up to two connections. Browser routes fall back to React after the API rule. Runtime secrets stay in Netlify environment variables.
+
 ## How the app fits together
 
 ```text
