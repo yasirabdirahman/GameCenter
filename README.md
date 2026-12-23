@@ -11,11 +11,11 @@ A React dashboard for a single PS5 and pool center. Express handles the business
 
 ## Deploy to Netlify
 
-1. In Netlify, import the existing GitHub repository. Select the main branch and the repository root. [netlify.toml](netlify.toml) selects Node 22, runs `npm run build`, publishes `dist` and bundles [the Express API](netlify/functions/api.js) as a Netlify Function. Deploy from Git so Netlify builds both parts together.
-2. Open Project configuration → Environment variables. Set `SUPABASE_URL` (project origin), `SUPABASE_PUBLISHABLE_KEY`, `DATABASE_URL` (restricted pooler login), `DATABASE_CA` (PEM with literal `\n` line breaks) and `PIN_SECRET` (stable for this database). Include the Functions scope. Keep production secrets out of pull request previews. A private `netlify.env` containing only these five values can be imported here. Never upload the full setup file or use a `VITE_` prefix for private values.
-3. Deploy after saving settings. Check `/api/health` for JSON, verify sign-in, then reload `/sessions`. Requests under `/api/` go to Express before the React fallback. A 503 at startup means the function could not verify configuration or database access.
+1. [Game Center](https://game-center-sl.netlify.app) uses a manual Netlify deployment. From the repository root, run `netlify status` to confirm the linked project is `game-center-sl`. On a new machine, sign in and run `netlify link --name game-center-sl`. The local `.netlify/` directory is ignored by Git. [netlify.toml](netlify.toml) configures the Vite build, the `dist` directory and the [Express API](netlify/functions/api.js).
+2. Open Project configuration → Environment variables. Set `SUPABASE_URL` (project origin), `SUPABASE_PUBLISHABLE_KEY`, `DATABASE_URL` (restricted pooler login), `DATABASE_CA` (PEM with literal `\n` line breaks) and `PIN_SECRET` (stable for this database). Use the Production context and include Functions. Mark `DATABASE_URL` and `PIN_SECRET` as secrets. On this site the secrets are also available to Builds and Runtime, so review any build script before running it on Netlify. Keep post-processing excluded from both secrets. Keep production secrets out of pull request previews. A private `netlify.env` containing only these five values can be imported here. Never upload the full setup file or use a `VITE_` prefix for private values.
+3. After saving settings, run `npm ci --include=dev`, `npm run build` and `netlify deploy --prod --no-build`. GitHub pushes alone do not publish this site. Check `/api/health` for JSON, verify sign-in, then reload `/sessions`. Requests under `/api/` go to Express before the React fallback. A 503 at startup means the function could not verify configuration or database access.
 
-Use a dedicated production database for live payments. Before opening access, rotate disclosed credentials, restrict public signup and configure shared PIN rate limiting across function instances. The built-in limit is per instance. The staging runtime file connects to the existing test database.
+Use a dedicated production database for live payments. Before handling real data, rotate disclosed credentials, restrict public signup and configure shared PIN rate limiting across function instances. The built-in limit is per instance. The staging runtime file connects to the existing test database.
 
 ## Open the configured Supabase staging site on this PC
 
@@ -100,6 +100,6 @@ Before accepting traffic, Express rejects an administrator login, verifies that 
 
 Run `npm run build` before the Chrome suites. Each starts a temporary server with its own PGlite database and test accounts. No preview server, production settings or Supabase credentials are needed. The browser checks expect Google Chrome installed and use Playwright. Local tests use PGlite's serialized connection. They cannot certify hosted Supabase Auth, production TLS, connection pooling or multi-connection locking. See [TEST_REPORT.md](TEST_REPORT.md) for the last QA run and release gates.
 
-## Deploy
+## Before accepting real payments
 
-Build one [Render web service](https://render.com/docs/web-services) with Node.js 24, `npm ci --include=dev && npm run build` and `npm start`. Use only the runtime variables above and `NODE_ENV=production`. The service listens on the platform's port. Use HTTPS, verify `/api/health` and direct page reloads, then perform a real authenticated check. The health endpoint verifies database reachability, role switching and table access. Review backups, restore in isolation and follow the one-day trial in [TASKS.md](TASKS.md) before regular use.
+The health endpoint verifies database reachability, role switching and table access. Review backups, restore in isolation and follow the one-day trial in [TASKS.md](TASKS.md) before regular use.

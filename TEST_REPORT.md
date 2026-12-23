@@ -5,7 +5,14 @@
 - All 24 Node tests, type checking, lint, the production frontend build and Chrome checkout tests passed locally.
 - Direct and rewritten function paths handled login, PIN sessions, permissions, a queue write and logout on isolated data. A local invocation of the bundled handler returned 200 for configuration and database health against staging and 401 for an anonymous dashboard request.
 - An initial database connection failed with 503. A retry passed. The first ESM bundle failed on a dynamic dependency import. Externalizing Node dependencies fixed it. Deliberately omitting the PIN secret returned 503 and retrying with the correct settings recovered.
-- These checks cover the local adapter and bundle. Verify the hosted redirects, function configuration and access controls on the deployed domain separately.
+- The Netlify bundle emitted CommonJS warnings about `import.meta.url` in the local PGlite migration branch. The deployed function uses PostgreSQL and passed its startup and read checks.
+
+## Live Netlify verification with Supabase staging
+
+- Published [Game Center](https://game-center-sl.netlify.app) from the linked workspace. Netlify Team Login initially returned HTML 401 on every route. After limiting it to non-production deploys, the HTTPS homepage, `/sessions`, app icon, health and config returned 200. Config matched the intended Supabase project. Anonymous dashboard access returned JSON 401.
+- An older QA account authenticated with Supabase but timed out waiting for the dashboard. The API returned 403 and confirmed no active staff access. No permissions were granted. The active staging owner returned 200 with matching identity and role. Chrome verified owner login, the Reports link, reload and sign-out (204). At 390 × 844 the signed-out Sessions link led to sign-in and the employee PIN form fit the viewport.
+- The entry JavaScript and CSS matched the local build byte for byte. Netlify added hosting markup to the HTML. No known private runtime value matched the 13 public build files. A prefix-only alert came from a Supabase SDK string comparison. Production secrets retain Netlify secret flags for Builds, Functions and Runtime. No credential values are included in this report.
+- Supabase currently reports `disable_signup=true` for staging. This supersedes the earlier signup observation. No business records were changed in this deployment check. Employee PIN authentication, hosted writes and concurrency were not rerun on this domain. A separate production database remains outstanding.
 
 ## Waiting lists, manual Cups, employee PINs and combined payments · 2026-12-23
 
@@ -22,7 +29,7 @@ The [fifth migration](supabase/migrations/20261223085239_center_operations.sql) 
 
 **Issues and fixes.** The first Chrome payment test expected a second unpaid balance even though the earlier checkout had paid in full. Added explicit unpaid sessions for both games and verified all three outstanding bills. The filter test read the table before the new tab had rendered. It now waits for the selected state. The startup probe initially reached Vite before Express was listening. Both endpoints passed after startup. The example environment file contains placeholders only. The app uses the restricted database login and a separate private PIN secret.
 
-**Limits and release checks.** One migrated employee needs an owner-assigned PIN. No PIN was assigned to existing users. The earlier four hosted write races below belong to the previous version. The persistent staging race suite was not rerun in this update. Simultaneous bulk settlement on separate hosted connections, physical devices, sustained load and production deployment remain unverified. PIN throttling is per server process. The previous public signup finding still needs review before production.
+**Limits and release checks.** One migrated employee needs an owner-assigned PIN. No PIN was assigned to existing users. The earlier four hosted write races below belong to the previous version. The persistent staging race suite was not rerun in this update. Simultaneous bulk settlement on separate hosted connections, physical devices, sustained load and a dedicated production database remain unverified. PIN throttling is per server process. Confirm public signup is disabled again when provisioning production.
 
 ## Optional checkout and archive · 2026-12-22
 
@@ -136,11 +143,11 @@ Run from the project root after `npm ci`. Build before the browser suites. The b
 
 No final local command failed. The following checks remain open.
 
-- **Hosted services.** The staging results above cover real Auth and the database. Public signup configuration, hosted Admin API staff provisioning, production credentials and the production deployment remain open.
+- **Hosted services.** The staging results above cover real Auth and the database. Hosted Admin API staff provisioning, production credentials and a separate production database remain open.
 - **Concurrency.** Four pairs of concurrent writes passed on staging. Sustained load, long-term performance and intermittent networks remain untested.
 - **Accessibility and devices.** Physical phones and laptops, touch input, screen readers, high zoom, Safari, Firefox and Edge were not exercised. The link check covers app links and referenced assets in the tested screens. It does not crawl external documentation.
-- **Operations.** No real cash or wallet transactions, production HTTPS, actual inventory, backup restoration, rollback drill or full operating-day trial were tested. npm warned that the installed ESLint 9 line is deprecated. The lint command passed. Plan a compatible tooling upgrade separately.
+- **Operations.** No real cash or wallet transactions, actual inventory, backup restoration, rollback drill or full operating-day trial were tested. npm warned that the installed ESLint 9 line is deprecated. The lint command passed. Plan a compatible tooling upgrade separately.
 
 ## Deployment blockers
 
-Close the provider signup setting and review the three business defaults in [ARCHITECTURE.md](ARCHITECTURE.md). Use a separate production project with its own roles, credentials, prices and actual equipment. Verify the deployed service over HTTPS, restore a backup in isolation, and reconcile a complete trial day with manual payment records before relying on the app for live finances.
+Confirm the signup restriction on the future production project and review the three business defaults in [ARCHITECTURE.md](ARCHITECTURE.md). Use a separate production project with its own roles, credentials, prices and actual equipment. Verify the deployed service over HTTPS, restore a backup in isolation, and reconcile a complete trial day with manual payment records before relying on the app for live finances.

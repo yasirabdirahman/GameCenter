@@ -22,7 +22,8 @@ Use [ARCHITECTURE.md](ARCHITECTURE.md) for the design and database relationships
 
 - [x] Configure the Vite build, Express function, API routing and React refresh fallback.
 - [x] Exercise direct and rewritten function paths, owner and employee permissions, PIN logout and shared database reads locally.
-- [ ] Verify the deployed site, function environment, protected routes and deep links on a Netlify domain.
+- [x] Verify the deployed site, function environment, protected routes and deep links on a Netlify domain.
+- [x] Publish `game-center-sl` with the staging database, protect non-production deploys with Netlify Team Login and confirm the app requires its own login for the dashboard.
 - [ ] Confirm production isolation and shared rate limiting before accepting real payments.
 
 ## Operations update · 2026-12-23
@@ -42,7 +43,8 @@ Use [ARCHITECTURE.md](ARCHITECTURE.md) for the design and database relationships
 - [x] Use a dedicated hosted project for staging only. Apply the schema and subsequent migrations, create the restricted login and verify browser roles cannot access the private schema.
 - [x] Keep local secrets in an ignored environment file. Document the public Supabase URL, publishable key and server-only database connection in `.env.example` with placeholders.
 - [x] Verify Supabase owner sign-in and employee PIN sign-in, logout and rejection after logout.
-- [ ] Turn off “Allow new users to sign up” in the staging project’s Auth settings and verify `disable_signup` is true. Review leaked password protection.
+- [x] Verify Supabase staging reports `disable_signup=true`.
+- [ ] Review leaked password protection before using real accounts.
 - [ ] Test the hosted Admin API provisioning command in an isolated environment without disturbing existing QA accounts.
 - [x] Build sign-in, sign-out, token verification, `GET /api/me` and a reusable owner check. Return readable errors when a session expires or access is denied.
 - [x] Build the responsive navigation and an empty dashboard. Show owner links only for the owner.
@@ -159,7 +161,7 @@ Write the tests as each feature is built. Use invented customer data and a separ
 - [x] Run the automated tests and production build. Apply all migrations to an empty test database and repeat the key workflows with sample transactions.
 - [ ] Create a separate production Supabase project. Review access grants, disable sign-up, apply the tested migrations and configure backup recovery. Verify a restore in an isolated environment.
 - [ ] Configure the two real staff accounts, actual station and table inventory, center name and agreed prices. Keep sample customers, bills and expenses out of production.
-- [ ] Deploy one Render web service using the settings in [ARCHITECTURE.md](ARCHITECTURE.md). Set the production Supabase URL and publishable key in the Express runtime and the database connection only on the server. Configure the production Auth site URL.
+- [ ] Move the Netlify function from staging to the separate production Supabase project after the release checks. Set all five runtime variables from the [Netlify steps](README.md#deploy-to-netlify). Configure the production Auth site URL.
 - [ ] Check HTTPS, health status, direct page reloads, both logins, role restrictions and station availability on the real phone and laptop. Confirm logs and browser files contain no database credentials.
 - [ ] Trial one operating day with a parallel manual record. Compare individual bills, customer debts, ZAAD and eDahab confirmations, cash receipts, expenses and the closing report. Record discrepancies by bill reference.
 - [ ] If totals disagree, pause new app entries, keep using the manual record and investigate. For a release defect, restore the previous compatible app version if available. Preserve posted transactions and reconcile any manual entries before resuming.

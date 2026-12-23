@@ -34,9 +34,9 @@ The browser talks directly to Supabase only for sign-in and session management. 
 | Data | Supabase Postgres, plain SQL migrations, `pg` | Database constraints protect shared records. One SQL transaction can save a complete checkout. |
 | Sign-in | Supabase Auth and `@supabase/supabase-js` | Supabase handles the owner. Express handles employee PIN sessions. |
 | Tests | Node's test runner, a test database and Playwright | Check calculations, database behavior and real browser flows separately. |
-| Hosting | One Render web service plus Supabase | One web address for the screens and API, with a managed database. |
+| Hosting | Netlify static hosting and Functions plus Supabase | One web address for the screens and API, with a managed database. |
 
-The app uses one npm package. React Router handles screen URLs, Vite builds the static files and Express 5 serves them and owns the API. Next.js would add another routing and server layer to this authenticated workspace without a current need for server-rendered pages. One Node service limits hosting work. There is no paid infrastructure requirement for local review. Check the project's actual database size, availability, backup and host requirements before choosing a production plan.
+The app uses one npm package. React Router handles screen URLs, Vite builds the static files and Express 5 handles the API in a Netlify Function. Next.js would add another routing and server layer to this authenticated workspace without a current need for server-rendered pages. There is no paid infrastructure requirement for local review. Check the project's actual database size, availability, backup and host requirements before choosing a production plan.
 
 ### Authentication by environment
 
@@ -222,4 +222,4 @@ The implemented flows cover staff access, stations, PS5, pool, checkout, debt co
 
 **Deployment.** Use separate test and production Supabase projects. Apply reviewed migrations to test first, then production. Connect Express using a small `pg` pool over TLS with a [direct connection or the session pooler for IPv4](https://supabase.com/docs/guides/database/connecting-to-postgres). Keep `DATABASE_URL` server-only. The public center name, Supabase URL and publishable key are returned to React at runtime by /api/config.
 
-Deploy the React build and Express together as a [Render web service](https://render.com/docs/web-services). Plan for `npm ci && npm run build` and `npm start`. Bind to `0.0.0.0` on the host's `PORT`. Serve API routes before the React page fallback. Verify HTTPS, a minimal health check, backups and a test restore. Keep the previous release available and make schema changes compatible with it. See the release checklist in [TASKS.md](TASKS.md) for the pilot and rollback procedure.
+Use the [Netlify steps](README.md#deploy-to-netlify) to publish the React build and Express function together. The API rewrite must precede the React page fallback. Verify HTTPS, a minimal health check, backups and a test restore. Keep the previous release available and make schema changes compatible with it. See the release checklist in [TASKS.md](TASKS.md) for the pilot and rollback procedure.
