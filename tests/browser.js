@@ -26,13 +26,8 @@ try {
       if (e.type() === 'error') console.log(e.text().slice(0, 180))
     })
     await page.goto(base)
-    if (role === 'employee') {
-      await page.getByRole('button', { name: 'Employee PIN' }).click()
-      await page.getByLabel('6-digit PIN').fill(accounts.employee.pin)
-    } else {
-      await page.getByLabel('Email').fill(accounts[role].email)
-      await page.getByLabel('Password').fill(accounts[role].password)
-    }
+    await page.getByLabel('Email').fill(accounts[role].email)
+    await page.getByLabel('Password').fill(accounts[role].password)
     await page.getByRole('button', { name: 'Sign in' }).click()
     await page.getByRole('heading', { name: 'Dashboard' }).waitFor()
     await page.evaluate(() => document.fonts.ready)

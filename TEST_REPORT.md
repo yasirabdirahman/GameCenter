@@ -1,18 +1,24 @@
 # Game Center QA report
 
-## Netlify adapter
+## Shared staff sign-in and admin recovery
 
-- All 24 Node tests, type checking, lint, the production frontend build and Chrome checkout tests passed locally.
-- Direct and rewritten function paths handled login, PIN sessions, permissions, a queue write and logout on isolated data. A local invocation of the bundled handler returned 200 for configuration and database health against staging and 401 for an anonymous dashboard request.
-- An initial database connection failed with 503. A retry passed. The first ESM bundle failed on a dynamic dependency import. Externalizing Node dependencies fixed it. Deliberately omitting the PIN secret returned 503 and retrying with the correct settings recovered.
-- The Netlify bundle emitted CommonJS warnings about `import.meta.url` in the local PGlite migration branch. The deployed function uses PostgreSQL and passed its startup and read checks.
+- Supabase recorded migration `20261224121915_employee_email_access`. Read-only checks confirmed one active admin, one employee awaiting setup, RLS on all application tables, restricted runtime access and no anonymous or authenticated browser execution of the owner lookup. The security advisor reported that leaked password protection is disabled.
+- The isolated API suite verified owner-only registration, invalid and duplicate addresses, password validation, role isolation, login, reset, logout and session revocation after access removal. A mock mail provider recorded one request for the active admin and none for an employee or unknown address.
+- Chrome verified the single sign-in form, employee registration, password reset, employee login, reload and removal. The checkout and QA suites also passed, including mobile navigation, keyboard and accessibility checks.
+- The recovery browser test simulated the mail link, expired token, password confirmation mismatch and successful update with a local mock. No real messages were sent. Live Gmail delivery and the final Vercel callback remain unverified.
+- Historical PIN results below describe previous releases. The current app no longer accepts PIN sign-in.
 
-## Live Netlify verification with Supabase staging
+## Vercel readiness · local verification only
 
-- Published [Game Center](https://game-center-sl.netlify.app) from the linked workspace. Netlify Team Login initially returned HTML 401 on every route. After limiting it to non-production deploys, the HTTPS homepage, `/sessions`, app icon, health and config returned 200. Config matched the intended Supabase project. Anonymous dashboard access returned JSON 401.
-- An older QA account authenticated with Supabase but timed out waiting for the dashboard. The API returned 403 and confirmed no active staff access. No permissions were granted. The active staging owner returned 200 with matching identity and role. Chrome verified owner login, the Reports link, reload and sign-out (204). At 390 × 844 the signed-out Sessions link led to sign-in and the employee PIN form fit the viewport.
-- The entry JavaScript and CSS matched the local build byte for byte. Netlify added hosting markup to the HTML. No known private runtime value matched the 13 public build files. A prefix-only alert came from a Supabase SDK string comparison. Production secrets retain Netlify secret flags for Builds, Functions and Runtime. No credential values are included in this report.
-- Supabase currently reports `disable_signup=true` for staging. This supersedes the earlier signup observation. No business records were changed in this deployment check. Employee PIN authentication, hosted writes and concurrency were not rerun on this domain. A separate production database remains outstanding.
+- Type checking, ESLint, the Vite production build, all 28 Node tests and the isolated Chrome checkout suite passed. The browser suite covered PS5 and Pool, customers, Cup progression, payments, queues and employee PIN access.
+- The Vercel handler ran on a local Node HTTP server with isolated data. Checks covered a simulated startup failure returning 503, retry, concurrent requests sharing startup, configuration, rejected anonymous access, owner reports with query parameters, employee role checks, queue writes, logout and login limits for separate client addresses.
+- Vercel's routing utility confirmed static file precedence and 12 API and browser paths. The public config schema used numeric exclusive minima in its unrelated trigger definitions despite declaring Draft 4. After converting those minima to equivalent Draft 4 syntax in memory, the validator accepted the unchanged project configuration.
+- No Vercel deployment was requested or performed. The actual production environment, domain, live routing, real sign-in and cold start performance on Vercel require verification after manual deployment. The write tests did not target hosted business data.
+
+## Existing Supabase project and previous host
+
+- The existing Supabase project was retained for live use. The restricted login and all 22 application tables passed the RLS checks. Public sign-up was disabled at the last verification. The hosted QA scripts reject the live project even if copied to the test configuration. Historical test records still require reconciliation.
+- Before this migration the previous HTTPS host served the React app, deep links and health endpoint. The anonymous dashboard returned 401. A retired QA account received 403 while the active owner could sign in, reload and sign out. Those checks apply only to the previous deployment.
 
 ## Waiting lists, manual Cups, employee PINs and combined payments · 2026-12-23
 
@@ -29,7 +35,7 @@ The [fifth migration](supabase/migrations/20261223085239_center_operations.sql) 
 
 **Issues and fixes.** The first Chrome payment test expected a second unpaid balance even though the earlier checkout had paid in full. Added explicit unpaid sessions for both games and verified all three outstanding bills. The filter test read the table before the new tab had rendered. It now waits for the selected state. The startup probe initially reached Vite before Express was listening. Both endpoints passed after startup. The example environment file contains placeholders only. The app uses the restricted database login and a separate private PIN secret.
 
-**Limits and release checks.** One migrated employee needs an owner-assigned PIN. No PIN was assigned to existing users. The earlier four hosted write races below belong to the previous version. The persistent staging race suite was not rerun in this update. Simultaneous bulk settlement on separate hosted connections, physical devices, sustained load and a dedicated production database remain unverified. PIN throttling is per server process. Confirm public signup is disabled again when provisioning production.
+**Limits and release checks.** One migrated employee needs an owner-assigned PIN. No PIN was assigned to existing users. The earlier four hosted write races below belong to the previous version. The persistent staging race suite was not rerun in this update. Simultaneous bulk settlement on separate hosted connections, physical devices, sustained load and Vercel deployment remain unverified. PIN throttling is per server process. Keep public signup disabled.
 
 ## Optional checkout and archive · 2026-12-22
 
@@ -143,11 +149,11 @@ Run from the project root after `npm ci`. Build before the browser suites. The b
 
 No final local command failed. The following checks remain open.
 
-- **Hosted services.** The staging results above cover real Auth and the database. Hosted Admin API staff provisioning, production credentials and a separate production database remain open.
+- **Hosted services.** The staging results above cover real Auth and the database. Hosted Admin API staff provisioning, production credential rotation and the Vercel deployment remain open.
 - **Concurrency.** Four pairs of concurrent writes passed on staging. Sustained load, long-term performance and intermittent networks remain untested.
 - **Accessibility and devices.** Physical phones and laptops, touch input, screen readers, high zoom, Safari, Firefox and Edge were not exercised. The link check covers app links and referenced assets in the tested screens. It does not crawl external documentation.
 - **Operations.** No real cash or wallet transactions, actual inventory, backup restoration, rollback drill or full operating-day trial were tested. npm warned that the installed ESLint 9 line is deprecated. The lint command passed. Plan a compatible tooling upgrade separately.
 
 ## Deployment blockers
 
-Confirm the signup restriction on the future production project and review the three business defaults in [ARCHITECTURE.md](ARCHITECTURE.md). Use a separate production project with its own roles, credentials, prices and actual equipment. Verify the deployed service over HTTPS, restore a backup in isolation, and reconcile a complete trial day with manual payment records before relying on the app for live finances.
+Verify Vercel HTTPS, sign-in and access controls after deployment. Review historical QA data before relying on totals. Rotate disclosed credentials, verify a backup restore in isolation and reconcile a complete trial day with manual payment records.

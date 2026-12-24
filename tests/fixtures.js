@@ -1,22 +1,23 @@
 import { asStaff, one } from '../server/db.js'
-import { pinKey, provision } from '../server/auth.js'
+import { employeeHash, provision } from '../server/auth.js'
 import { price } from '../server/pricing.js'
-import { randomInt, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 
 export async function seedPreview(db) {
   if (!db.local) throw Error('Fictional records require a local database')
   const accounts = {
     owner: { email: 'owner@preview.example', password: randomBytes(16).toString('hex') },
-    employee: { pin: String(randomInt(1_000_000)).padStart(6, '0') },
+    employee: { email: 'employee@preview.example', password: randomBytes(16).toString('hex') },
   }
   const owner = await provision(db, { role: 'owner', name: 'Ahmed Ali', ...accounts.owner })
   await db.tx(async (c) => {
     await asStaff(c, owner.id)
     await one(
       c,
-      'insert into employee_logins(name,pin_key) values($1,$2)',
+      'insert into employee_logins(name,email,password_hash) values($1,$2,$3)',
       'Sahra Omar',
-      pinKey(db, accounts.employee.pin),
+      accounts.employee.email,
+      await employeeHash(accounts.employee.password),
     )
   })
   await db.tx(async (c) => {

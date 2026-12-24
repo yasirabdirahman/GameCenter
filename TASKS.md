@@ -1,12 +1,12 @@
 # Game Center implementation checklist
 
-**Staging database and sign-in verified.** The local Express server connects to the dedicated Supabase staging project. Follow [README.md](README.md) to reopen it. Public sign-up settings, production setup, the operating trial and confirmation of the proposed owner rules remain open.
+**Live database.** The Vercel function is ready for manual deployment with the five production settings from the existing Supabase project. Keep the current account IDs, database, certificate and server credential key. Use isolated local tests only. Previous staging entries below describe historical tests.
 
 | Check | Verified result | Remaining verification |
 | --- | --- | --- |
-| Production build | Passed with Vite | Hosted HTTPS and runtime settings |
-| Unit and API tests | 24 passed locally, including two parent tests. Covered CRUD, database restart, staff access, role downgrade and retry, rollback, duplicate requests and reporting dates | Operating-day trial |
-| Hosted staging | Five migrations, Supabase owner login, employee PIN and RLS enabled on 22 tables. Four write races passed on the previous build. Chrome passed on ports 5173 and 3000 | Disable public signup and recheck. Verify staff provisioning via the Admin API separately |
+| Production build | Vite and Vercel routing checks passed locally | Manual Vercel deployment and HTTPS check |
+| Unit and API tests | 28 passed locally. Covered CRUD, database restart, staff access, role downgrade and retry, rollback, duplicate requests and reporting dates | Operating-day trial |
+| Supabase production | Existing database retained, public signup disabled, RLS on 22 tables, anonymous dashboard denied | Review historical QA records and reconcile actual balances |
 | Chrome layout checks | Owner at 1440 and 390 pixels, employee at 1280 and 360 pixels passed | Physical phone and laptop on the same hosted database |
 | Browser checkout | PS5, pool 1v1, pool 2v2, Cup registration, partial payment and report totals passed on an isolated database | End-of-day reconciliation against real cash and wallet records |
 | Browser QA | Keyboard, form, role redirects, error recovery, ten internal URLs and four assets passed. Automated accessibility checks passed | Screen reader, touch, high zoom and other browsers |
@@ -18,32 +18,40 @@ Use [ARCHITECTURE.md](ARCHITECTURE.md) for the design and database relationships
 
 **First working milestone — finish phases 1–3.** An employee records four PS5 matches on a phone, selects customers and checks out. The owner opens the same bills on a laptop and collects the remaining debt. Leave pool, Cups and reports until this works.
 
-## Netlify hosting
+## Email access
+
+- [x] Apply `20261224121915_employee_email_access` to the live project. Verify the restricted server role and private owner lookup without changing business records.
+- [x] Add shared sign-in, admin-controlled staff registration and session revocation.
+- [x] Test admin-only recovery with an isolated provider and browser simulation.
+- [ ] Confirm the SMTP sender and test real mail delivery after deployment.
+
+## Vercel hosting
 
 - [x] Configure the Vite build, Express function, API routing and React refresh fallback.
-- [x] Exercise direct and rewritten function paths, owner and employee permissions, PIN logout and shared database reads locally.
-- [x] Verify the deployed site, function environment, protected routes and deep links on a Netlify domain.
-- [x] Publish `game-center-sl` with the staging database, protect non-production deploys with Netlify Team Login and confirm the app requires its own login for the dashboard.
-- [ ] Confirm production isolation and shared rate limiting before accepting real payments.
+- [x] Verify local API startup retry, permissions, email login rate limiting, logout, waiting list persistence and report query handling.
+- [x] Validate Vercel routing rules and check the JavaScript API entry point with local HTTP requests.
+- [ ] Complete the [manual Vercel deployment](README.md#deploy-to-vercel) and verify HTTPS, deep links, owner and employee email login on the assigned domain.
+- [x] Block the live project in all three hosted QA entry points before opening any database connection.
+- [ ] Add shared login rate limiting before accepting real payments.
 
 ## Operations update · 2026-12-23
 
 - [x] Apply the fifth migration to staging and verify the restricted login, RLS and both server ports.
 - [x] Split waiting lists by game. Add, remove or start on an available station in the same transaction.
 - [x] Let the owner choose Cup size, fee, matchup and outcome through the final. Keep entry fees and results in history.
-- [x] Let the owner add, reset or remove PIN-only employees. Test logout, revocation, persistence and role restrictions.
+- [x] Let the owner add, reset or remove email-based employees. Test logout, revocation, persistence and role restrictions.
 - [x] Collect all or selected eligible bills for one person. Verify 5 Pool and 4 PS5 games, stale balances and replay protection.
-- [ ] Owner assigns a private PIN to the existing employee under Employees → Set PIN.
+- [ ] Admin assigns email and password to the existing employee through Employees → Set login.
 - [ ] Rotate keys and passwords before deployment. Keep private values out of synced files.
 - [ ] Exercise competing bulk settlements on two live database connections and check shared sign-in limits before a multi-instance deployment.
 
 ## Phase 1 — Connect the app and sign in
 
 - [x] Create one npm project with React, Vite, Express and a development proxy from `/api` to Express. Add scripts for development, tests, production build and start.
-- [x] Use a dedicated hosted project for staging only. Apply the schema and subsequent migrations, create the restricted login and verify browser roles cannot access the private schema.
+- [x] Complete the original hosted staging checks before using this database for production. Apply the schema and subsequent migrations, create the restricted login and verify browser roles cannot access the private schema.
 - [x] Keep local secrets in an ignored environment file. Document the public Supabase URL, publishable key and server-only database connection in `.env.example` with placeholders.
-- [x] Verify Supabase owner sign-in and employee PIN sign-in, logout and rejection after logout.
-- [x] Verify Supabase staging reports `disable_signup=true`.
+- [ ] Verify deployed login for each role, logout and Gmail recovery after configuring the Vercel URL.
+- [x] Verify Supabase Auth reports `disable_signup=true`.
 - [ ] Review leaked password protection before using real accounts.
 - [ ] Test the hosted Admin API provisioning command in an isolated environment without disturbing existing QA accounts.
 - [x] Build sign-in, sign-out, token verification, `GET /api/me` and a reusable owner check. Return readable errors when a session expires or access is denied.
@@ -159,9 +167,11 @@ Write the tests as each feature is built. Use invented customer data and a separ
 ## Phase 7 — Deploy and run a one-day trial
 
 - [x] Run the automated tests and production build. Apply all migrations to an empty test database and repeat the key workflows with sample transactions.
-- [ ] Create a separate production Supabase project. Review access grants, disable sign-up, apply the tested migrations and configure backup recovery. Verify a restore in an isolated environment.
+- [x] Keep the existing Supabase database for production and verify the restricted connection and access policies.
+- [ ] Verify backup recovery in isolation and review possible QA records before reconciling reports.
 - [ ] Configure the two real staff accounts, actual station and table inventory, center name and agreed prices. Keep sample customers, bills and expenses out of production.
-- [ ] Move the Netlify function from staging to the separate production Supabase project after the release checks. Set all five runtime variables from the [Netlify steps](README.md#deploy-to-netlify). Configure the production Auth site URL.
+- [ ] Verify the Vercel Production function uses the intended Supabase project with preview access to production secrets disabled.
+- [ ] Review the production Auth site URL and rotate any credentials disclosed during setup.
 - [ ] Check HTTPS, health status, direct page reloads, both logins, role restrictions and station availability on the real phone and laptop. Confirm logs and browser files contain no database credentials.
 - [ ] Trial one operating day with a parallel manual record. Compare individual bills, customer debts, ZAAD and eDahab confirmations, cash receipts, expenses and the closing report. Record discrepancies by bill reference.
 - [ ] If totals disagree, pause new app entries, keep using the manual record and investigate. For a release defect, restore the previous compatible app version if available. Preserve posted transactions and reconcile any manual entries before resuming.

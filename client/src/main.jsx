@@ -23,10 +23,10 @@ import {
 import '@fontsource-variable/inter'
 import './styles.css'
 import './mobile.css'
-import { initialize, api, login, loginPin, logout } from './api'
+import { initialize, api, login, requestReset, resetPassword, logout } from './api'
 import { Center, Logo, Overview, Avatar, date, initials } from './ui'
 import { Sessions, Customers, Cups, Settings, Reports, BillPage } from './pages'
-import { Waiting, Employees, PinInput } from './operations'
+import { Waiting, Employees } from './operations'
 import { Dialog } from './dialogs'
 /** @type {Record<string, [string, import('lucide-react').LucideIcon, React.ComponentType, string?, string?, boolean?]>} */
 const pages = {
@@ -41,7 +41,8 @@ const pages = {
   '/settings': ['Settings', Gear, Settings, null, null, true],
 }
 function App() {
-  const [pinMode, setPinMode] = useState(false)
+  const [mode, setMode] = useState('login'),
+    [notice, setNotice] = useState('')
   const [brand, setBrand] = useState('Game Center')
   const { pathname } = useLocation()
   const [data, D] = useState(null),
@@ -80,7 +81,10 @@ function App() {
   }
   const signedOut = useCallback(() => {
     generation.current++
-    sessionStorage.removeItem('gc-pin-token')
+    sessionStorage.removeItem('gc-employee-token')
+    sessionStorage.removeItem('gc-token')
+    setMode('login')
+    setNotice('')
     D(null)
     close()
     I('')
@@ -117,8 +121,20 @@ function App() {
   const boot = useCallback(async () => {
     P('loading')
     try {
-      if (await initialize(setBrand)) await refresh()
-      else P('login')
+      const state = await initialize(setBrand)
+      if (state === true) await refresh()
+      else {
+        if (location.search === '?password=updated') {
+          setNotice('Password updated. Sign in with your new password.')
+          history.replaceState(null, '', '/')
+        }
+        if (state === 'reset') setMode('reset')
+        if (state === 'expired') {
+          setMode('forgot')
+          E('This link is invalid or expired. Request a new one.')
+        }
+        P('login')
+      }
     } catch (e) {
       P('error')
       I(e.message)
@@ -261,20 +277,39 @@ function App() {
         </button>
       </div>
     )
-  if (phase === 'login')
+  if (phase === 'login') {
+    const reset = mode === 'reset',
+      forgot = mode === 'forgot'
+    const changeMode = (next) => {
+      setMode(next)
+      E('')
+      setNotice('')
+    }
     return (
       <div className="center sign">
         <form
+          key={mode}
           className="card stack"
           onSubmit={async (e) => {
             e.preventDefault()
             const f = new FormData(e.currentTarget)
             E('')
+            setNotice('')
             B(true)
             try {
-              if (pinMode) await loginPin(f.get('pin'))
-              else await login(f.get('email'), f.get('password'))
-              await refresh()
+              if (forgot) {
+                await requestReset(f.get('email'))
+                setNotice(
+                  'If this is the admin email, check your inbox and spam folder for a password reset link.',
+                )
+              } else if (reset) {
+                if (f.get('password') !== f.get('confirm')) throw Error('Passwords do not match.')
+                await resetPassword(f.get('password'))
+                location.replace('/?password=updated')
+              } else {
+                await login(f.get('email'), f.get('password'))
+                await refresh()
+              }
             } catch (err) {
               E(err.message)
             } finally {
@@ -283,43 +318,67 @@ function App() {
           }}
         >
           <Logo name={brand} />
-          <h1>{pinMode ? 'Employee sign in' : 'Staff sign in'}</h1>
-          {pinMode ? (
-            <PinInput login />
-          ) : (
-            <>
-              <label>
-                Email
-                <input type="email" name="email" autoComplete="username" required />
-              </label>
-              <label>
-                Password
-                <input type="password" name="password" autoComplete="current-password" required />
-              </label>
-            </>
+          <h1>{reset ? 'Set a new password' : forgot ? 'Forgot password?' : 'Staff sign in'}</h1>
+          <p>
+            {forgot
+              ? 'Enter the admin email. Employees can ask their admin to reset access.'
+              : reset
+                ? 'Use at least 12 characters.'
+                : 'Admins and employees use the same sign-in form.'}
+          </p>
+          {!reset && (
+            <label>
+              Email
+              <input type="email" name="email" autoComplete="username" maxLength={254} required />
+            </label>
+          )}
+          {!forgot && (
+            <label>
+              {reset ? 'New password' : 'Password'}
+              <input
+                type="password"
+                name="password"
+                autoComplete={reset ? 'new-password' : 'current-password'}
+                minLength={reset ? 12 : 1}
+                maxLength={256}
+                required
+              />
+            </label>
+          )}
+          {reset && (
+            <label>
+              Confirm password
+              <input
+                type="password"
+                name="confirm"
+                autoComplete="new-password"
+                minLength={12}
+                maxLength={256}
+                required
+              />
+            </label>
           )}
           {error && (
             <div className="error" role="alert">
               {error}
             </div>
           )}
+          {notice && <p role="status">{notice}</p>}
           <button className="primary" disabled={busy}>
-            {busy ? 'Signing in…' : 'Sign in'}
+            {busy ? 'Please wait…' : forgot ? 'Send reset link' : reset ? 'Save password' : 'Sign in'}
           </button>
           <button
-            type="button"
             className="sub"
+            type="button"
             disabled={busy}
-            onClick={() => {
-              setPinMode(!pinMode)
-              E('')
-            }}
+            onClick={() => (reset ? location.replace('/') : changeMode(forgot ? 'login' : 'forgot'))}
           >
-            {pinMode ? 'Owner email' : 'Employee PIN'}
+            {forgot || reset ? 'Back to sign in' : 'Forgot password?'}
           </button>
         </form>
       </div>
     )
+  }
   const owner = data.user.role === 'owner',
     page = pages[pathname]
   if (!page || (page[5] && !owner)) return <Navigate to="/" replace />

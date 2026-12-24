@@ -11,5 +11,5 @@
     "jsx": "react-jsx",
     "types": ["node", "vite/client"]
   },
-  "include": ["client/src/**/*", "server/**/*.js", "netlify/functions/**/*.js", "vite.config.js"]
+  "include": ["client/src/**/*", "server/**/*.js", "api/**/*.js", "vite.config.js"]
 }

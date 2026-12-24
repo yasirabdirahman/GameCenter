@@ -1,4 +1,4 @@
-// One command starts the configured staging server and Vite. Keep credentials in the API process.
+// Keep production credentials in the API process.
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -20,13 +20,13 @@ function listening(port) {
 const file = join(
   process.env.LOCALAPPDATA || join(homedir(), '.config'),
   'GameCenter',
-  'staging',
+  'production',
   '.env',
 )
 let child
 if (!(await listening(3000))) {
-  if (!existsSync(file)) throw Error('Start npm run local or configure staging before running Vite.')
-  child = spawn(process.execPath, ['server/staging.js'], { stdio: 'inherit', windowsHide: true })
+  if (!existsSync(file)) throw Error('Start npm run local or configure production before running Vite.')
+  child = spawn(process.execPath, ['server/production.js'], { stdio: 'inherit', windowsHide: true })
   process.once('exit', () => child.kill())
   child.once('exit', (code) => process.exit(code ?? 1))
 }

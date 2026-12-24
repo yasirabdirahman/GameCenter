@@ -39,7 +39,7 @@ export const snapshotSQL = `
     select (now() at time zone 'Africa/Mogadishu')::date::text today, (select row_to_json(t) from settings t) settings,
       (select json_object_agg(activity,rate) from prices) prices,
       (select json_agg(w order by created_at,id) from waiting w) waiting,
-      (select json_agg(x order by name) from (select id,name,pin_key is not null as ready from employee_logins) x) employees,
+      (select json_agg(x order by name) from (select id,name,email,email is not null as ready from employee_logins) x) employees,
       (select json_agg(r order by created_at) from cup_results r) results,
       (select json_agg(st order by created_at,name) from stations st) stations,
       (select json_agg(c order by name) from (

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { database, one } from '../server/db.js'
-import { provision, hash } from '../server/auth.js'
+import { provision, hash, requestRecovery } from '../server/auth.js'
 import { day } from '../server/pricing.js'
 import { createApp } from '../server/app.js'
 
@@ -47,9 +47,9 @@ test('isolated PRD acceptance and permission checks', async (t) => {
   const accounts = {}
   for (const role of ['owner', 'employee']) {
     if (role === 'employee') {
-      const pin = '996655'
-      const profile = await accounts.owner.call('/employees', { name: role, pin })
-      const { token } = await send(null, '/pin', { pin })
+      const login = { email: 'desk@example.test', password: crypto.randomUUID() }
+      const profile = await accounts.owner.call('/employees', { name: role, ...login })
+      const { token } = await send(null, '/login', login)
       accounts.employee = { profile, token, call: (...args) => send(token, ...args) }
       continue
     }
@@ -61,6 +61,32 @@ test('isolated PRD acceptance and permission checks', async (t) => {
   const o = accounts.owner.call,
     e = accounts.employee.call
   const dashboard = () => o('/dashboard')
+  await t.test(
+    'only the active admin can receive recovery mail, with a fixed HTTPS callback',
+    async () => {
+      const requests = []
+      const provider = {
+        auth: {
+          resetPasswordForEmail: async (email, options) => {
+            requests.push({ email, options })
+            return { error: null }
+          },
+        },
+      }
+      const origin = 'https://center.example.test'
+      const reset = (email) => requestRecovery(db, provider, { email }, origin)
+      assert.deepEqual(await reset('desk@example.test'), { ok: true })
+      assert.deepEqual(await reset('unknown@example.test'), { ok: true })
+      assert.equal(requests.length, 0)
+      const email = accounts.owner.creds.email
+      assert.deepEqual(await reset(email.toUpperCase()), { ok: true })
+      await assert.rejects(requestRecovery(db, provider, { email, redirectTo: origin }, origin))
+      await assert.rejects(requestRecovery(db, provider, { email }, 'http://unsafe.example.test'))
+      assert.deepEqual(requests, [{ email, options: { redirectTo: origin + '/reset-password' } }])
+      await send(null, '/forgot-password', { email: 'invalid' }, 400)
+      await send(null, '/forgot-password', { email }, 503)
+    },
+  )
   await t.test(
     'administrator provisioning, duplicates, password validation and no public registration',
     async () => {
@@ -296,20 +322,27 @@ test('isolated PRD acceptance and permission checks', async (t) => {
       assert.equal((await dashboard()).debt, old.debt)
     },
   )
-  await t.test('PIN-only employee provisioning, permissions, reset, logout and removal', async () => {
-    const body = { name: 'Cashier', pin: '012345' }
-    await o('/employees', { ...body, pin: '1234' }, 400)
+  await t.test('Email employee provisioning, permissions, reset, logout and removal', async () => {
+    const email = 'cashier@example.test',
+      password = crypto.randomUUID(),
+      nextPassword = crypto.randomUUID()
+    const body = { name: 'Cashier', email, password }
+    await o('/employees', { ...body, email: 'bad' }, 400)
+    await o('/employees', { ...body, email: accounts.owner.creds.email }, 409)
+    await o('/employees', { ...body, role: 'owner' }, 400)
+    await o('/employees', { ...body, password: '1234' }, 400)
     await e('/employees', body, 403)
     const employee = await o('/employees', body)
     const path = '/employees/' + employee.id
     await o('/employees', body, 409)
     assert.deepEqual(
       (await dashboard()).employees.find((x) => x.id === employee.id),
-      { id: employee.id, name: body.name, ready: true },
+      { id: employee.id, name: body.name, email, ready: true },
     )
     await send(null, '/pin', { pin: '222222' }, 401)
-    const login = async (pin) => (await send(null, '/pin', { pin })).token
-    const first = await login(body.pin)
+    const login = async (password) =>
+      (await send(null, '/login', { email: email.toUpperCase(), password })).token
+    const first = await login(password)
     const view = await send(first, '/dashboard')
     assert.equal(view.user.role, 'employee')
     assert.ok(!view.employees && !view.results)
@@ -317,14 +350,14 @@ test('isolated PRD acceptance and permission checks', async (t) => {
     await send(first, '/waiting', { name: 'Player', kind: 'Pool' })
     await send(first, '/logout', {})
     await send(first, '/dashboard', undefined, 401)
-    const second = await login(body.pin)
-    await o(path, { pin: '109876' }, 200, 'PATCH')
+    const second = await login(password)
+    await o(path, { email, password: nextPassword }, 200, 'PATCH')
     await send(second, '/dashboard', undefined, 401)
-    await send(null, '/pin', { pin: body.pin }, 401)
-    const last = await login('109876')
+    await send(null, '/login', { email, password }, 401)
+    const last = await login(nextPassword)
     await o(path, {}, 200, 'DELETE')
     await send(last, '/dashboard', undefined, 401)
-    await send(null, '/pin', { pin: '109876' }, 401)
+    await send(null, '/login', { email, password: nextPassword }, 401)
     assert.ok(!(await dashboard()).employees.some((x) => x.id === employee.id))
   })
   await t.test(

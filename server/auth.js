@@ -6,7 +6,7 @@ import { one, requireThat } from './db.js'
 const derive = promisify(scrypt)
 export const hash = (s) => createHash('sha256').update(s).digest('hex')
 const credentials = z.strictObject({
-  email: z.email().max(254).toLowerCase(),
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
   password: z.string().min(1).max(256),
 })
 const registration = credentials.extend({
@@ -71,13 +71,13 @@ export async function localLogin(db, body) {
 export async function verify(db, provider, header) {
   const token = header?.match(/^Bearer (\S+)$/)?.[1]
   requireThat(token, 'Please sign in.', 401)
-  if (token.startsWith('pin.')) {
+  if (token.startsWith('employee.')) {
     const digest = hash(token)
-    const session = db.pinSession
-      ? await db.pinSession(digest)
+    const session = db.employeeSession
+      ? await db.employeeSession(digest)
       : await db.tx(async (c) => {
           await c.query('set local role game_api')
-          await one(c, "select set_config('app.pin_token',$1,true)", digest)
+          await one(c, "select set_config('app.employee_token',$1,true)", digest)
           return one(
             c,
             'select id from app.employee_logins where token_hash=$1 and expires_at>now()',
@@ -85,7 +85,7 @@ export async function verify(db, provider, header) {
           )
         })
     requireThat(session, 'Your session expired. Please sign in again.', 401)
-    return { id: session.id, token, pin: true }
+    return { id: session.id, token, employee: true }
   }
   let id
   if (db.local)
@@ -107,33 +107,88 @@ export async function verify(db, provider, header) {
   return { id, token }
 }
 
-export function pinKey(db, pin) {
+export const employeeFields = {
+  email: credentials.shape.email,
+  password: z.string().min(12).max(256),
+}
+
+export async function employeeHash(password) {
+  const salt = randomBytes(16).toString('hex')
+  return salt + ':' + (await derive(password, salt, 64)).toString('hex')
+}
+
+// Keep retry fingerprints from being an offline password check.
+export function employeeFingerprint(db, value) {
   const secret = db.local ? db.pinKey : process.env.PIN_SECRET
-  requireThat(secret?.length >= 32, 'PIN access needs a server key.', 503)
+  requireThat(secret?.length >= 32, 'Missing server credential key.', 503)
   return createHmac('sha256', secret)
-    .update(
-      'staff-pin:' +
-        z
-          .string()
-          .regex(/^\d{6}$/)
-          .parse(pin),
-    )
+    .update('employee-email-v1:' + value)
     .digest('hex')
 }
-export async function pinLogin(db, input) {
-  const { pin } = z.strictObject({ pin: z.string() }).parse(input)
-  const key = pinKey(db, pin)
-  const token = 'pin.' + randomBytes(32).toString('hex')
-  const result = await db.tx(async (c) => {
+
+async function lookup(db, email) {
+  return db.tx(async (c) => {
     await c.query('set local role game_api')
-    await one(c, "select set_config('app.pin_key',$1,true)", key)
+    await one(c, "select set_config('app.login_email',$1,true)", email)
     return one(
       c,
-      "update app.employee_logins set token_hash=$1,expires_at=now()+interval '8 hours' where pin_key=$2 returning id",
-      hash(token),
-      key,
+      `select app.is_owner_email($1) as owner, e.id,e.password_hash
+      from (select 1) x left join app.employee_logins e on e.email=$1`,
+      email,
     )
   })
-  requireThat(result, 'Invalid employee PIN.', 401)
+}
+
+export async function staffLogin(db, config, input) {
+  const { email, password } = credentials.parse(input)
+  const row = await lookup(db, email)
+  if (row.owner) {
+    if (db.local) return localLogin(db, { email, password })
+    // Never share a signed-in Supabase client between users.
+    const client = authClient(config.url, config.key)
+    const { data, error } = await client.auth.signInWithPassword({ email, password })
+    requireThat(!error || (error.status > 0 && error.status < 500), 'Sign-in service unavailable.', 503)
+    requireThat(data.session && !error, 'Invalid email or password.', 401)
+    return { access_token: data.session.access_token, refresh_token: data.session.refresh_token }
+  }
+  const [salt, key] = row.password_hash?.split(':') ?? ['missing', '']
+  const attempt = await derive(password, salt, 64)
+  requireThat(
+    key && timingSafeEqual(attempt, Buffer.from(key, 'hex')),
+    'Invalid email or password.',
+    401,
+  )
+  const token = 'employee.' + randomBytes(32).toString('hex')
+  const session = await db.tx(async (c) => {
+    await c.query('set local role game_api')
+    await one(c, "select set_config('app.login_email',$1,true)", email)
+    return one(
+      c,
+      `update app.employee_logins set token_hash=$1,expires_at=now()+interval '8 hours'
+      where id=$2 and email=$3 and password_hash=$4 returning id`,
+      hash(token),
+      row.id,
+      email,
+      row.password_hash,
+    )
+  })
+  requireThat(session, 'Invalid email or password.', 401)
   return { token }
+}
+
+// Never derive the recovery URL from a client-controlled Host header.
+export async function requestRecovery(db, provider, input, origin) {
+  const { email } = credentials.pick({ email: true }).parse(input)
+  requireThat(
+    provider && origin && /^https:\/\/[a-z0-9.-]+\/?$/i.test(origin),
+    'Password recovery is not configured for this site.',
+    503,
+  )
+  if ((await lookup(db, email)).owner) {
+    const { error } = await provider.auth.resetPasswordForEmail(email, {
+      redirectTo: new URL('/reset-password', origin).href,
+    })
+    if (error) console.error('Recovery email failed', error.status)
+  }
+  return { ok: true }
 }

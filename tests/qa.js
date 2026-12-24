@@ -60,13 +60,8 @@ const focus = (p) =>
       document.activeElement.textContent.trim().slice(0, 40),
   )
 async function login(p, role) {
-  if (role === 'employee') {
-    await button(p, 'Employee PIN').click()
-    await p.getByLabel('6-digit PIN').fill(accounts.employee.pin)
-  } else {
-    await p.getByLabel('Email').fill(accounts[role].email)
-    await p.getByLabel('Password').fill(accounts[role].password)
-  }
+  await p.getByLabel('Email').fill(accounts[role].email)
+  await p.getByLabel('Password').fill(accounts[role].password)
   await p.keyboard.press('Enter')
   await heading(p, 'Dashboard')
 }

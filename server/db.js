@@ -67,6 +67,19 @@ export async function database({ local = false, path, url, ca, serverless = fals
       )
       await db.exec('begin;' + (await readFile(file, 'utf8')) + '\ncommit;')
     }
+    if (
+      !(
+        await db.query(
+          "select 1 from information_schema.columns where table_schema='app' and table_name='employee_logins' and column_name='email'",
+        )
+      ).rows.length
+    ) {
+      const file = new URL(
+        '../supabase/migrations/20261224121915_employee_email_access.sql',
+        import.meta.url,
+      )
+      await db.exec('begin;' + (await readFile(file, 'utf8')) + '\ncommit;')
+    }
     let pinKey = randomBytes(32).toString('hex')
     if (path) {
       const keyFile = join(path, 'gc-pin.key')
@@ -94,7 +107,7 @@ export async function database({ local = false, path, url, ca, serverless = fals
   return {
     local,
     close: () => pool.end(),
-    async pinSession(digest) {
+    async employeeSession(digest) {
       // One implicit transaction avoids five network trips for every employee request.
       const token = pg.escapeLiteral(
         z
@@ -103,9 +116,9 @@ export async function database({ local = false, path, url, ca, serverless = fals
           .parse(digest),
       )
       const results = await pool.query(
-        'set local role game_api;set local app.pin_token=' +
+        'set local role game_api;set local app.employee_token=' +
           token +
-          ";select id from app.employee_logins where token_hash=current_setting('app.pin_token') and expires_at>now()",
+          ";select id from app.employee_logins where token_hash=current_setting('app.employee_token') and expires_at>now()",
       )
       if (!Array.isArray(results)) throw Error('Expected a PostgreSQL login batch.')
       return results.at(-1).rows[0]

@@ -45,7 +45,7 @@ if (setup) {
         break
       } catch (error) {
         if (
-          env.GAME_CENTER_STAGING === '1' &&
+          env.GAME_CENTER_RETRY_CONNECT === '1' &&
           (['ENOTFOUND', 'ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN', 'ECONNREFUSED'].includes(error.code) ||
             error.message?.includes('connection timeout'))
         ) {

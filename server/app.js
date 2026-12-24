@@ -3,7 +3,7 @@ import helmet from 'helmet'
 import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { asStaff, one, requireThat } from './db.js'
-import { authClient, hash, localLogin, verify, pinLogin, pinKey } from './auth.js'
+import { authClient, hash, staffLogin, verify, requestRecovery, employeeFingerprint } from './auth.js'
 import { dashboard, dashboardResult, snapshotSQL, report, billInfo } from './queries.js'
 import { authorizeWrite, routes, write } from './writes.js'
 
@@ -45,32 +45,31 @@ export function createApp(db, config = {}) {
         })
     res.json(db.local ? { local: true, name } : { url: config.url, key: config.key, name })
   })
-  if (db.local)
-    api.post(
-      '/login',
-      rateLimit({
-        windowMs: 60000,
-        limit: 15,
-        message: { error: 'Wait a minute before signing in again.' },
-      }),
-      async (req, res) => res.json(await localLogin(db, req.body)),
-    )
   api.post(
-    '/pin',
+    '/login',
     rateLimit({
       windowMs: 15 * 60 * 1000,
-      limit: 6,
+      limit: 10,
       skipSuccessfulRequests: true,
       message: { error: 'Too many attempts. Try again in 15 minutes.' },
     }),
+    async (req, res) => res.json(await staffLogin(db, config, req.body)),
+  )
+  api.post(
+    '/forgot-password',
     rateLimit({
       windowMs: 15 * 60 * 1000,
-      limit: 30,
-      skipSuccessfulRequests: true,
-      keyGenerator: () => 'center',
-      message: { error: 'PIN sign-in temporarily paused.' },
+      limit: 4,
+      message: { error: 'Wait before requesting another email.' },
     }),
-    async (req, res) => res.json(await pinLogin(db, req.body)),
+    async (req, res) => {
+      const origin =
+        process.env.APP_URL ||
+        (process.env.VERCEL_PROJECT_PRODUCTION_URL
+          ? 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL
+          : '')
+      res.json(await requestRecovery(db, provider, req.body, origin))
+    },
   )
   api.use(async (req, res, next) => {
     res.locals.account = await verify(db, provider, req.headers.authorization)
@@ -78,7 +77,7 @@ export function createApp(db, config = {}) {
   })
   api.post('/logout', async (req, res, next) => {
     const account = res.locals.account
-    if (!account.pin) return next()
+    if (!account.employee) return next()
     await db.tx(async (c) => {
       await asStaff(c, account.id)
       await one(
@@ -101,8 +100,8 @@ export function createApp(db, config = {}) {
     const actor = res.locals.account.id
     const enforceLogin = (user) =>
       requireThat(
-        res.locals.account.pin ? user.role === 'employee' : user.role === 'owner',
-        'Use your employee PIN to sign in.',
+        res.locals.account.employee ? user.role === 'employee' : user.role === 'owner',
+        'Sign in with your active staff account.',
         403,
       )
     if (db.readBatch && fn === dashboard) {
@@ -157,11 +156,11 @@ export function createApp(db, config = {}) {
         // Verify current access even when a previous request has already committed.
         authorizeWrite(u, route)
         const key = z.uuid().parse(req.get('Idempotency-Key'))
-        const body =
-          route === 'POST /employees' || route === 'PATCH /employees/:id'
-            ? { ...req.body, pin: pinKey(db, req.body?.pin) }
-            : req.body
-        const fingerprint = hash(JSON.stringify([method, req.path, body]))
+        const body = req.body
+        const serialized = JSON.stringify([method, req.path, body])
+        const fingerprint = route.includes('/employees')
+          ? employeeFingerprint(db, serialized)
+          : hash(serialized)
         const reserved = await one(
           c,
           'insert into write_requests(actor,request_id,fingerprint) values($1,$2,$3) on conflict do nothing returning request_id',
@@ -217,7 +216,7 @@ export function createApp(db, config = {}) {
       status = 409
       message =
         {
-          employee_logins_pin_key_key: 'Choose another PIN.',
+          employee_logins_email_key: 'That email is already in use.',
           station_busy: 'This station is already in use.',
           cup_members_pkey: 'A player is already registered for this Cup.',
           stations_name_key: 'That station name is taken.',

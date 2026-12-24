@@ -1,3 +1,4 @@
+import { employeeFields, employeeHash } from './auth.js'
 import { cupAction, payTogether } from './operations.js'
 import { z } from 'zod'
 import { one, requireThat } from './db.js'
@@ -25,12 +26,12 @@ const roster = { members: z.array(id).min(1).max(2), payer: id }
 const side = obj({ ...roster, payments: z.array(obj(payment)).max(10) })
 const expense = { description: name, amount }
 const capacity = z.int().min(2).max(256)
-const pin = z.string().regex(/^[a-f0-9]{64}$/)
+
 const rules = {
   'POST /waiting': [false, { name, kind: z.enum(['PS5', 'Pool']) }],
   'DELETE /waiting/:id': [false, {}],
-  'POST /employees': [true, { name, pin }],
-  'PATCH /employees/:id': [true, { pin }],
+  'POST /employees': [true, { name, ...employeeFields }],
+  'PATCH /employees/:id': [true, employeeFields],
   'DELETE /employees/:id': [true, {}],
   'POST /settle': [
     false,
@@ -262,19 +263,26 @@ export async function write(c, u, route, key, input) {
     case 'DELETE /waiting/:id':
       return check(await q('delete from waiting where id=$1 returning id', key))
     case 'POST /employees':
-      return q(
-        'insert into employee_logins(name,pin_key) values ($1,$2) returning id,name',
-        b.name,
-        b.pin,
-      )
-    case 'PATCH /employees/:id':
+    case 'PATCH /employees/:id': {
+      const reserved = await q('select app.is_owner_email($1) as owner', b.email)
+      requireThat(!reserved.owner, 'That email is already in use.', 409)
+      const secret = await employeeHash(b.password)
+      if (route === 'POST /employees')
+        return q(
+          'insert into employee_logins(name,email,password_hash) values ($1,$2,$3) returning id,name,email',
+          b.name,
+          b.email,
+          secret,
+        )
       return check(
         await q(
-          'update employee_logins set pin_key=$1,token_hash=null,expires_at=null where id=$2 returning id,name',
-          b.pin,
+          'update employee_logins set email=$1,password_hash=$2,token_hash=null,expires_at=null where id=$3 returning id,name,email',
+          b.email,
+          secret,
           key,
         ),
       )
+    }
     case 'DELETE /employees/:id': {
       const employee = check(await q('delete from employee_logins where id=$1 returning id,name', key))
       await audit(c, u, 'Employee removed', key, employee, null, 'Owner removed employee access')

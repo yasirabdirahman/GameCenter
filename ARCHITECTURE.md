@@ -4,9 +4,9 @@ Implementation reference for PRD v1.0 · Single center · One owner and multiple
 
 **One React application, one Express API and one PostgreSQL database.** See [README.md](README.md) for local and hosted setup and [TASKS.md](TASKS.md) for the verification checklist. The hosted target is Supabase. Local development uses the same business migration with PGlite, an embedded PostgreSQL engine. Preview records live only in a separate local database.
 
-## Netlify hosting
+## Vercel hosting
 
-Netlify builds the Vite application into `dist`. Requests to `/api/*` go to one Netlify Function in `netlify/functions/api.js`. The adapter in `server/netlify.js` handles the direct function URL and the rewritten path. The function uses the same Express routes, authentication and PostgreSQL checks as the local server. Each warm instance reuses a pool of up to two connections. Browser routes fall back to React after the API rule. Runtime secrets stay in Netlify environment variables.
+Vercel serves the Vite build from `dist`. The rewrites in `vercel.json` send API paths to one Node.js function in `api/backend.js` and route other browser URLs to React. The adapter in `server/vercel.js` forwards Node requests to Express using the platform client IP for login throttling. Each warm instance shares the initial permission checks and a pool of up to two PostgreSQL connections. Failed initialization returns a generic 503 and the next request retries. Runtime settings belong in the Vercel Production environment. The existing Supabase project remains the source of accounts and business records.
 
 ## How the app fits together
 
@@ -32,23 +32,23 @@ The browser talks directly to Supabase only for sign-in and session management. 
 | Frontend | React, Vite, React Router, plain CSS | One responsive interface with a URL for each screen. |
 | Backend | Node.js LTS, Express, JavaScript | Use the same language in the browser and server. Express also serves the production React build. |
 | Data | Supabase Postgres, plain SQL migrations, `pg` | Database constraints protect shared records. One SQL transaction can save a complete checkout. |
-| Sign-in | Supabase Auth and `@supabase/supabase-js` | Supabase handles the owner. Express handles employee PIN sessions. |
+| Sign-in | Supabase Auth and `@supabase/supabase-js` | Supabase handles the owner. Express handles employee email and password sessions. |
 | Tests | Node's test runner, a test database and Playwright | Check calculations, database behavior and real browser flows separately. |
-| Hosting | Netlify static hosting and Functions plus Supabase | One web address for the screens and API, with a managed database. |
+| Hosting | Vercel static hosting and Functions plus Supabase | One web address for the screens and API, with a managed database. |
 
-The app uses one npm package. React Router handles screen URLs, Vite builds the static files and Express 5 handles the API in a Netlify Function. Next.js would add another routing and server layer to this authenticated workspace without a current need for server-rendered pages. There is no paid infrastructure requirement for local review. Check the project's actual database size, availability, backup and host requirements before choosing a production plan.
+The app uses one npm package. React Router handles screen URLs, Vite builds the static files and Express 5 handles the API in a Vercel Function. Next.js would add another routing and server layer to this authenticated workspace without a current need for server-rendered pages. There is no paid infrastructure requirement for local review. Check the project's actual database size, availability, backup and host requirements before choosing a production plan.
 
 ### Authentication by environment
 
 - **Owner** uses Supabase email and password. Express validates the bearer token with Supabase and requires an active owner profile. A trusted setup command creates the first owner. Disable public registration before release.
-- **Employees** use six-digit PINs. The server stores a unique HMAC lookup value with an independent server key. Rate limits apply per source and center. A successful login replaces any previous login with an eight-hour opaque token. Only its digest is stored in PostgreSQL. The browser keeps the token in session storage. Reset, deletion and logout invalidate it. Express checks employee status on every request. Legacy employee email logins are refused. No PIN or PIN hash appears in dashboard data or write results.
+- **Employees** have unique, normalized email addresses and randomly salted scrypt password hashes in the private employee login table. A successful sign-in replaces the existing session with an eight-hour opaque token. Only its digest is stored in the database. Reset, removal and logout revoke it. The API checks active staff status and role on each request.
 - **Local only** uses an explicit loopback-only mode with randomly salted scrypt password hashes and eight-hour opaque sessions stored as token hashes. Logout revokes the token. There is no automatic fallback from failed hosted configuration. Local tests exercise the same API, SQL grants and policies but cannot verify the Supabase identity service.
 
 ### Database access
 
 The hosted login must be a restricted member of the non-login `game_api` role. Express begins a transaction, switches to that role and sets the verified staff UUID in the transaction-local `app.actor` setting. Row-level security (RLS) reveals only that active staff profile. Both staff share this center's operational records. RLS restricts expenses, Cup administration and audits to owners, limits request replay to the original actor and restricts configuration and correction writes. Express additionally checks ownership of each action and the current record state. Payment and discount histories are readable to both roles for individual bills. The browser has no SQL access. The shared operational snapshot is appropriate for a small center. Paginate historical sessions and bills before data volume makes polling expensive.
 
-Hosted startup checks the login and switches to the restricted role inside a transaction. The server starts only if RLS applies to the private tables, browser roles lack schema access, and the API role cannot rewrite staff roles or audit history. These checks passed on staging. The staging launcher uses a loopback listener and a restricted session pooler login with verified TLS. Owner-only customer updates and deletions are enforced in both Express and RLS.
+Hosted startup checks the login and switches to the restricted role inside a transaction. The server starts only if RLS applies to the private tables, browser roles lack schema access, and the API role cannot rewrite staff roles or audit history. The existing Supabase project now serves production directly. The desktop launcher checks the project fingerprint, and hosted QA rejects the same target before connecting. The production launcher uses a loopback listener and a restricted session pooler login with verified TLS. Owner-only customer updates and deletions are enforced in both Express and RLS.
 
 ## Frontend architecture
 
@@ -62,7 +62,7 @@ Use a blue-and-white layout with large touch targets, text labels for station st
 | Customers | Search by name or phone, register a customer, review their bills and see what they owe. |
 | Bills | Search by reference, inspect payment history and collect a balance. Owners can discount a bill or reverse a payment with a reason. |
 | Waiting List | Both roles add and remove named people in separate Pool and PS5 queues. |
-| Employees | Owner can add an employee, reset their PIN or delete access. |
+| Employees | Owner can add an employee, reset their password or delete access. |
 | Cups | Owner sets size, format and entry fee, registers individuals or teams and chooses each matchup and result through the final. |
 | Reports | Owners filter dates, review totals, record expenses and inspect corrections. |
 | Settings | Owners edit the center name, stations, tables and prices. |
@@ -104,8 +104,9 @@ All paths below start with `/api`. Send JSON with `Authorization: Bearer <token>
 | Method and path | Request and result |
 | --- | --- |
 | GET `/health`, GET `/config` | Database reachability and public Auth configuration with the center name. A transaction-local branding flag lets the server read the name before login. |
-| POST `/login`, POST `/pin`, POST `/logout` | Local owner password login, employee PIN login with a six-character digit string, or session revocation. Hosted owners use Supabase directly. Rate limits return 429. |
-| POST `/employees`, PATCH or DELETE `/employees/:id` | Owners send name and PIN to create, only PIN to reset, or an empty object to delete a login. |
+| POST `/login`, POST `/logout` | Email and password sign-in. Hosted owners receive a Supabase session and sign out through Supabase Auth. Employees get a revocable application session. |
+| POST `/forgot-password` | Generic acknowledgement. Only an active owner email triggers Supabase recovery to the fixed HTTPS reset path. |
+| POST `/employees`, PATCH or DELETE `/employees/:id` | Owner only. Create with name, email and password, reset with email and password, remove with an empty object. Passwords and hashes never appear in responses. |
 | POST `/waiting`, DELETE `/waiting/:id` | Add name and kind (Pool or PS5) or remove a queue entry. Optional waitingId on session creation must match the station kind. Both changes commit together. |
 | POST `/settle` | Send method and 1–200 unique items with id, version and balance. Lock sessions then bills by ID. Require positive unchanged balances, no reopened sessions and at most one named payer. Each payment shares a payment_group UUID. Returns group, bills and amount. |
 | POST `/cups/:id/round` | Owner sends version to start a full Cup. Subsequent calls include winner and loser registration IDs in the active round. Last unpaired entry advances. Final stores champion_id. |
@@ -165,7 +166,7 @@ The [initial schema](supabase/migrations/20261221223432_game_center.sql) and [ad
 
 | Tables | Keys, relationships and constraints |
 | --- | --- |
-| `staff`, `employee_logins` | One active owner. The generated auth_id links non-PIN identities to auth.users. A restricted trigger creates a staff row per new login. Deleting a login deactivates that staff row and preserves historical references. |
+| `staff`, `employee_logins` | The active admin maps to Supabase Auth. Employee email credentials link to stable staff IDs. A private trigger maintains employee roles and retires access without deleting financial history. |
 | `waiting` | Kind, name, creating staff and creation time. Ordered by creation time then ID. |
 | `cup_results` | Records the winner, optional loser, round and owner. Composite foreign keys enforce membership in the Cup. |
 | `settings`, `prices` | Single settings row with name and version. Activity is the price key. All prices change under the settings version. |
@@ -222,4 +223,4 @@ The implemented flows cover staff access, stations, PS5, pool, checkout, debt co
 
 **Deployment.** Use separate test and production Supabase projects. Apply reviewed migrations to test first, then production. Connect Express using a small `pg` pool over TLS with a [direct connection or the session pooler for IPv4](https://supabase.com/docs/guides/database/connecting-to-postgres). Keep `DATABASE_URL` server-only. The public center name, Supabase URL and publishable key are returned to React at runtime by /api/config.
 
-Use the [Netlify steps](README.md#deploy-to-netlify) to publish the React build and Express function together. The API rewrite must precede the React page fallback. Verify HTTPS, a minimal health check, backups and a test restore. Keep the previous release available and make schema changes compatible with it. See the release checklist in [TASKS.md](TASKS.md) for the pilot and rollback procedure.
+Use the [Vercel steps](README.md#deploy-to-vercel) to publish the React build and Express function together. The API rewrite must precede the React page fallback. Verify HTTPS, a minimal health check, backups and a test restore. Keep the previous release available and make schema changes compatible with it. See the release checklist in [TASKS.md](TASKS.md) for the pilot and rollback procedure.

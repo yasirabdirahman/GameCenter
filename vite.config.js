@@ -18,6 +18,8 @@ export default defineConfig({
         '**/.git/**',
         '**/.local/**',
         '**/server/**',
+        '**/api/**',
+        '**/.vercel/**',
         '**/tests/**',
         '**/supabase/**',
       ],

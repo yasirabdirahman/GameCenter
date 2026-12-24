@@ -69,10 +69,10 @@ test('staff workflow on a fresh database', async (t) => {
   }
   async function staff(role) {
     if (role === 'employee') {
-      const pin = '003371'
-      const user = await owner.call('POST', '/employees', { name: role, pin })
-      const { token } = await api('', 'POST', '/pin', { pin })
-      return { ...user, token, call: (...args) => api(token, ...args) }
+      const creds = { email: 'desk@example.test', password: crypto.randomUUID() }
+      const user = await owner.call('POST', '/employees', { name: role, ...creds })
+      const { token } = await api('', 'POST', '/login', creds)
+      return { ...user, token, creds, call: (...args) => api(token, ...args) }
     }
     const creds = { email: role + '@example.com', password: crypto.randomUUID() }
     const user = await provision(db, { ...creds, role, name: role })
@@ -311,7 +311,7 @@ test('staff workflow on a fresh database', async (t) => {
       assert.equal(restored.discounts[0].reason, 'Member')
       await e('POST', '/logout', {})
       await e('GET', '/me', undefined, 401)
-      await api('', 'POST', '/pin', { pin: '003371' })
+      await api('', 'POST', '/login', employee.creds)
     },
   )
 })

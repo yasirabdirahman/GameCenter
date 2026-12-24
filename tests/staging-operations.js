@@ -1,9 +1,9 @@
 import { stage, directory } from '../server/staging.js'
-import { authClient, pinKey } from '../server/auth.js'
+import { authClient } from '../server/auth.js'
 import { database, verifyRuntime, one, asStaff } from '../server/db.js'
 import { write } from '../server/writes.js'
 import { dashboard, billInfo } from '../server/queries.js'
-import { randomInt } from 'node:crypto'
+
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const db = await database({ url: stage.DATABASE_URL, ca: stage.DATABASE_CA })
@@ -24,7 +24,8 @@ try {
       const customer2 = await send('/customers', { name: name + ' 2' })
       const employee = await send('/employees', {
         name,
-        pin: pinKey(db, String(randomInt(1_000_000)).padStart(6, '0')),
+        email: crypto.randomUUID() + '@example.test',
+        password: crypto.randomUUID(),
       })
       const cup = await send('/cups', { name, capacity: 2, format: '1v1', fee: 1000 })
       const entries = []

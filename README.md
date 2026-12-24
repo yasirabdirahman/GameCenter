@@ -4,30 +4,52 @@ A React dashboard for a single PS5 and pool center. Express handles the business
 
 ## Daily operations
 
-- **Employees** is owner-only. Choose **Add employee**, enter the name and a unique six-digit PIN, and share it privately. For a migrated employee choose **Set PIN**. Employees choose **Employee PIN** on the sign-in page. A new sign-in replaces the previous session. A PIN reset or account deletion ends access. The inactive staff identity stays with past payments. Old employee email credentials cannot access the application.
+- Admins and employees use email and password on **Staff sign in**. Both roles share the dashboard. The API limits management and financial reports to the owner.
+- **Employees** is admin-only. Choose **Add employee**, enter the name, unique email and a password of at least 12 characters. Share credentials privately. Use **Set login** once for any existing employee who previously used a PIN. **Reset password** changes credentials and revokes the previous session. Removing access preserves transaction history.
+- **Forgot password?** sends the admin a recovery link through Supabase. Employees ask their admin to reset their password. Offline PGlite mode cannot send mail.
 - **Waiting List** has separate Pool and PS5 queues. Add a name. Choose **Start** and confirm an available station to remove that entry automatically, or use the bin to remove it without starting a session.
 - **Cups** lets the owner set a fee in SLSH and 2–256 players or teams. Register each entry with a customer, start the full Cup, choose the two competitors and select **Winner** or **Eliminate**. Review both names before confirming. Results are final. The last unpaired competitor automatically advances. Existing Cups without a size have a **Set size** button.
 - For a single customer with several sessions, select the same payer on each checkout and leave the unpaid amount outstanding. Use **Customers → customer → Pay all outstanding bills**, review the games and amounts, select a method and confirm. The total includes any outstanding Cup entries. Uncheck any bill to exclude it. For walk-ins use **Bills → Pay multiple bills** and select the correct bill numbers manually. Reopened bills must be closed first. A payment can cover up to 200 bills.
 
-## Deploy to Netlify
+## Deploy to Vercel
 
-1. [Game Center](https://game-center-sl.netlify.app) uses a manual Netlify deployment. From the repository root, run `netlify status` to confirm the linked project is `game-center-sl`. On a new machine, sign in and run `netlify link --name game-center-sl`. The local `.netlify/` directory is ignored by Git. [netlify.toml](netlify.toml) configures the Vite build, the `dist` directory and the [Express API](netlify/functions/api.js).
-2. Open Project configuration → Environment variables. Set `SUPABASE_URL` (project origin), `SUPABASE_PUBLISHABLE_KEY`, `DATABASE_URL` (restricted pooler login), `DATABASE_CA` (PEM with literal `\n` line breaks) and `PIN_SECRET` (stable for this database). Use the Production context and include Functions. Mark `DATABASE_URL` and `PIN_SECRET` as secrets. On this site the secrets are also available to Builds and Runtime, so review any build script before running it on Netlify. Keep post-processing excluded from both secrets. Keep production secrets out of pull request previews. A private `netlify.env` containing only these five values can be imported here. Never upload the full setup file or use a `VITE_` prefix for private values.
-3. After saving settings, run `npm ci --include=dev`, `npm run build` and `netlify deploy --prod --no-build`. GitHub pushes alone do not publish this site. Check `/api/health` for JSON, verify sign-in, then reload `/sessions`. Requests under `/api/` go to Express before the React fallback. A 503 at startup means the function could not verify configuration or database access.
+Use the folder containing `vercel.json`, `api/backend.js`, `package.json` and `client`. Uploading only `dist` omits the backend. The local Vercel configuration must be included in your source before importing it from GitHub. A manual CLI deployment from this folder works without a Git push.
 
-Use a dedicated production database for live payments. Before handling real data, rotate disclosed credentials, restrict public signup and configure shared PIN rate limiting across function instances. The built-in limit is per instance. The staging runtime file connects to the existing test database.
+1. Use a Vercel plan that permits commercial hosting for the business. In PowerShell at the repository root, sign in with `npx.cmd vercel@latest login`. Run [`npx.cmd vercel@latest link`](https://vercel.com/docs/cli/link), select the intended team, and create or select the Game Center project. Use `./` as the root. Keep Git integration disconnected for manual-only releases. Never overwrite a private local environment file if asked to pull settings.
+2. Select Vite and Node.js 24.x in the project settings. [vercel.json](vercel.json) sets the build command `npm run build`, output directory `dist` and London function region. Keep the Express API in [api/backend.js](api/backend.js). The server handles JSON parsing and authentication under `/api/*`. Vercel serves the static files and sends other browser routes to React.
+3. In the Vercel dashboard, open the project, then **Settings → Environment Variables**. Add only these five names for **Production**. Copy the values from the private desktop runtime file below. Use the sensitive option for the database login and PIN secret. Never put secrets in the repository, browser variables, shell arguments or preview deployments.
 
-## Open the configured Supabase staging site on this PC
+| Name | Value |
+| --- | --- |
+| `SUPABASE_URL` | Existing project origin without `/rest/v1/` |
+| `SUPABASE_PUBLISHABLE_KEY` | Same project's publishable key |
+| `DATABASE_URL` | Existing restricted pooler connection |
+| `DATABASE_CA` | Certificate with actual newlines or literal `\n` separators |
+| `PIN_SECRET` | Existing server-only key for employee credential request fingerprints |
 
-**Start both services on Windows.** Double-click [Start Game Center.cmd](Start%20Game%20Center.cmd) or run `npm.cmd run dev` in this folder. Leave the window open. Once the API is running, open [the dashboard](http://127.0.0.1:5173). This reuses a running port 3000 server. Otherwise it starts staging using the private configuration on this PC. An internet connection is required. If the browser was already showing an error, refresh it.
+4. Save settings, run `npm.cmd run build` and `npx.cmd vercel@latest --prod`. Repeat the deploy command after changing environment variables. The CLI returns your actual HTTPS URL. See [Vercel CLI deployment](https://vercel.com/docs/cli/deploy).
+5. Verify `/api/health` returns JSON with `ok` true. An anonymous visit to `/api/dashboard` should return JSON 401. Test owner login, refresh `/sessions`, sign out, and check employee email access. Confirm the intended center and balances before accepting payments. Review the Supabase Auth Site URL and allowed redirect URLs when switching domains. Keep the previous site available until verification is complete, then restrict the old endpoint to avoid two public entry points.
 
-**Built site only.** Use Node.js 24.14 or newer. From this project folder in PowerShell, run `npm.cmd run staging` and leave the terminal open. Visit [Game Center on port 3000](http://127.0.0.1:3000). Run `npm.cmd run build` first if you changed the frontend or have no `dist` folder. The local Express process uses the separate hosted test project. Keep real customer data and payments out of it.
+**Live database.** Keep the existing Supabase project. No schema reset, new project, test import or admin key is needed. Historical QA data remains. Review it before relying on reports. Rotate previously disclosed credentials, verify backups and add shared login rate limiting across function instances.
 
-The launcher reads `%LOCALAPPDATA%\GameCenter\staging\.env` on Windows or `~/.config/GameCenter/staging/.env` on other systems. Keep this file outside the repository and synced directories. Use [.env.example](.env.example) as the blank template. Set the runtime values, the expected `STAGING_PROJECT_REF` and exact `STAGING_POOLER_HOST` to match the staging project and its session pooler. The launcher forwards only runtime fields. Administrator credentials are excluded. The browser receives the public project origin and publishable key for Supabase Auth. Never put a secret key or database URL in a Vite setting.
+### Admin recovery setup
+
+1. In Supabase **Authentication → URL Configuration**, set Site URL to the final HTTPS origin. Add the exact callback to Redirect URLs, for example `https://your-site.vercel.app/reset-password`. Remove unused origins. Keep the Supabase recovery email template link using `{{ .ConfirmationURL }}`.
+2. The function uses `VERCEL_PROJECT_PRODUCTION_URL` automatically. For a different production address, set `APP_URL` in Vercel Production to your canonical HTTPS origin and redeploy.
+3. Check [Supabase Auth SMTP settings](https://supabase.com/docs/guides/auth/auth-smtp). The built-in mail service is restricted to project team addresses. For other recipients configure a verified SMTP sender. Never add a Gmail password to this app.
+4. After deployment use the admin email to test delivery. The generic response protects account privacy. Check spam, Auth logs, sender settings and email limits if the message does not arrive.
+
+## Open the live Supabase app on this PC
+
+**Windows.** Use the verified Vercel URL after deployment. For a local frontend, double-click [Start Game Center.cmd](Start%20Game%20Center.cmd) or run `npm.cmd run dev`. Open [port 5173](http://127.0.0.1:5173) and leave the terminal open. Stop any local test API on port 3000 first. If a server is already running there, Vite reuses it.
+
+**Built site only.** With Node.js 24.14 or newer, run `npm.cmd run build` then `npm.cmd run production`. Open [port 3000](http://127.0.0.1:3000). This launcher uses live Supabase. Any saved change affects the online app.
+
+The production launcher reads `%LOCALAPPDATA%\GameCenter\production\.env` on Windows or `~/.config/GameCenter/production/.env` elsewhere. Keep the five runtime values, `PRODUCTION_PROJECT_REF` and `PRODUCTION_POOLER_HOST` outside Git and synced folders. The launcher checks the project fingerprint in `server/hosted.js` and the restricted database login. Only the public project URL and publishable key go to the browser. Do not copy the old setup credentials to production.
 
 [Vite on port 5173](http://127.0.0.1:5173) forwards `/api` to port 3000. If it says “Server unavailable”, check [API health](http://127.0.0.1:3000/api/health) and run the launcher again if necessary. Refresh the page. Only one Express environment can listen on port 3000 at a time.
 
-Use `npm.cmd run test:staging` only to write a new QA run against this hosted test project. It starts a temporary API on a random port and leaves labeled test transactions in staging. With both ports running, `npm.cmd run test:staging:browser` checks real login and logout in Chrome. Use these commands only in a dedicated QA environment with an active test owner in a private sibling `accounts.json` file and a disposable PIN login. These tests are unavailable once the QA owner is retired. Never substitute real owner credentials or live customer data. The browser run removes that login and keeps its inactive audit identity. For checks without saved game or payment fixtures, run `node tests/staging-operations.js`. It verifies the queues, Cup final, role isolation and combined payment inside a rolled-back transaction. The [QA report](TEST_REPORT.md) lists the results and remaining Auth settings.
+Run `npm test` for isolated local checks. Legacy hosted QA scripts are disabled for this project, including when `ALLOW_ISOLATED_QA=yes` is set. Never run old versions of hosted test scripts against the live database. See the [QA report](TEST_REPORT.md) for the history.
 
 ## Review the application locally
 
@@ -39,7 +61,7 @@ npm run build
 npm run preview
 ```
 
-Open [the local preview](http://127.0.0.1:4173). If it is already running, go directly to the link. Find the generated preview-only owner login and employee PIN in `.local/preview-accounts.json`. Older previews need an owner to assign a PIN in Employees. Never reuse these credentials elsewhere.
+Open [the local preview](http://127.0.0.1:4173). The private local fixture file `.local/preview-accounts.json` contains demo credentials. Never reuse them in production.
 
 1. In Settings, update Center name and save. This changes the sign-in page, sidebar, mobile header and browser tab. Add or enable stations as needed.
 2. Pick New session, PS5 or Pool, a format for Pool and a free station. You can cancel the session before the first game. At the end of each game tap Add game once. Four PS5 games at the default rate total 9,000 SLSH because the fourth is free.
@@ -62,12 +84,12 @@ Owners can archive customers who have bills, sessions or Cup entries. This hides
 
 PGlite runs the PostgreSQL migration at first startup and saves the local database in `.local/postgres`. Only one process should use a local data directory at a time. Stop it before provisioning another local account. Local identities, sessions and databases are separate from Supabase. Use local mode for development only. This workspace is inside OneDrive. Keep live secrets in a secret manager or environment variables outside synced folders.
 
-## Connect a dedicated Supabase project
+## Reference for a fresh Supabase installation
 
-The server intentionally fails if hosted settings are missing. It never switches to a test database on its own. Use a separate test project before touching production.
+The live project already has its migrations and restricted login. Skip these provisioning steps for the current site. For a new installation, update the desktop production fingerprint in `server/hosted.js` to the SHA-256 of the new project reference after verifying the destination.
 
 1. Create an empty Supabase project. Disable [Allow new users to sign up](https://supabase.com/docs/guides/auth/general-configuration) and leave email/password sign-in enabled. Set the authorized site URL to the deployed origin. Leave the `app` schema outside the [Data API](https://supabase.com/docs/guides/api/securing-your-api).
-2. For a fresh project, run [the initial schema](supabase/migrations/20261221223432_game_center.sql) followed by [the access policy and index migration](supabase/migrations/20261221224414_staging_access_checks.sql) and then [simple sessions](supabase/migrations/20261222134954_simple_sessions.sql) followed by [walk-ins and archiving](supabase/migrations/20261222143552_walk_in_and_archive.sql) and [center operations](supabase/migrations/20261223085239_center_operations.sql) once as the database administrator. The first file depends on Supabase's existing `auth.users`, `anon` and `authenticated`. It creates the non-login role `game_api` and the private business tables. Skip migrations already recorded for the target project.
+2. For a fresh project, run [the initial schema](supabase/migrations/20261221223432_game_center.sql) followed by [the access policy and index migration](supabase/migrations/20261221224414_staging_access_checks.sql) and then [simple sessions](supabase/migrations/20261222134954_simple_sessions.sql) followed by [walk-ins and archiving](supabase/migrations/20261222143552_walk_in_and_archive.sql) and [center operations](supabase/migrations/20261223085239_center_operations.sql) and [employee email access](supabase/migrations/20261224121915_employee_email_access.sql) once as the database administrator. The first file depends on Supabase's existing `auth.users`, `anon` and `authenticated`. It creates the non-login role `game_api` and the private business tables. Skip migrations already recorded for the target project.
 3. Create a separate PostgreSQL login with a unique generated password. In a trusted psql session as the administrator, use the following commands. The password prompt avoids putting a literal password in SQL history.
 
 ```sql
@@ -79,7 +101,7 @@ GRANT game_api TO game_web;
 4. Set `DATABASE_URL` to the project's [direct or session pooler connection](https://supabase.com/docs/guides/database/connecting-to-postgres) using `game_web` (or `game_web.PROJECT_REF` for the session pooler) and the URL-encoded password. Use the exact host from Supabase. TLS certificate verification is mandatory. If necessary set `DATABASE_CA` to the project's trusted PEM CA, with literal `\n` for line breaks. Never use the administrator connection as the web login.
 5. Set `SUPABASE_URL` and the project's `SUPABASE_PUBLISHABLE_KEY` beginning with `sb_publishable_`. These are the only hosted settings exposed through `GET /api/config`. Database credentials and administrative keys stay on the server.
 6. In a separate trusted setup environment, supply `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `ADMIN_DATABASE_URL` and the four staff values. Use the administrator connection only here. Run `npm run staff` once for the owner, then remove setup secrets and passwords from that environment. The command uses [Supabase admin user creation](https://supabase.com/docs/reference/javascript/auth-admin-createuser) and links the resulting UUID to the staff profile. If provisioning is interrupted, check Auth and the staff table for an incomplete account before retrying.
-7. Set a server-only `PIN_SECRET` generated from 32 random bytes, encoded as 64 hex characters. Keep it stable in secure storage outside the synced workspace. A change requires resetting every PIN. Use the Supabase project origin without `/rest/v1/`. Keep `.env.example` free of credentials.
+7. Set a server-only `PIN_SECRET` generated from 32 random bytes, encoded as 64 hex characters. Keep it stable in secure storage outside the synced workspace. This legacy variable name is retained for deployment compatibility. Use the Supabase project origin without `/rest/v1/`. Keep `.env.example` free of credentials.
 8. Run `npm run build` and `npm start`. Verify both sign-ins, settings, permissions and checkout against this test project. Confirm billing and reversal totals across local midnight. Test concurrency with two separate browser sessions and independent PostgreSQL connections.
 
 ### Hosted startup checks

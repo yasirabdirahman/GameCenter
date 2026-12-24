@@ -5,15 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "node server/dev.js",
-    "staging": "node server/staging.js",
+    "production": "node server/production.js",
     "test:staging": "node tests/staging.js",
     "test:staging:browser": "node tests/staging-browser.js",
     "build": "vite build",
     "preview": "node tests/preview.js",
     "test:browser": "node tests/browser.js",
+    "test:recovery": "node tests/recovery.js",
     "test:checkout": "node tests/checkout.js",
     "test:qa": "node tests/qa.js",
-    "lint": "eslint client/src server netlify/functions tests vite.config.js --max-warnings 0",
+    "lint": "eslint client/src server api tests vite.config.js --max-warnings 0",
     "typecheck": "tsc -p jsconfig.json",
     "test": "node --test tests/*.test.js",
     "local": "node --env-file-if-exists=.env server/index.js --local",
@@ -33,7 +34,6 @@
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-router-dom": "^7.9.1",
-    "serverless-http": "4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

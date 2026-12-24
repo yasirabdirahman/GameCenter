@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { randomInt, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { directory, stage } from '../server/staging.js'
 import { authClient } from '../server/auth.js'
 import { database, verifyRuntime, asStaff, one, rows } from '../server/db.js'
@@ -87,9 +87,9 @@ async function direct(role, fn) {
 }
 async function signIn(role) {
   if (role === 'employee') {
-    const pin = String(randomInt(1_000_000)).padStart(6, '0')
-    ids.employee = (await check('owner', '/employees', { name: label + ' staff', pin })).id
-    tokens.employee = (await check(null, '/pin', { pin })).token
+    const creds = { email: randomUUID() + '@example.test', password: randomUUID() }
+    ids.employee = (await check('owner', '/employees', { name: label + ' staff', ...creds })).id
+    tokens.employee = (await check(null, '/login', creds)).token
     const user = await check(role, '/me')
     assert.equal(user.role, role)
     assert.equal(user.id, ids.employee)

@@ -2,40 +2,22 @@ import { useState } from 'react'
 import { Trophy, Trash2, Plus } from 'lucide-react'
 import { useCenter, Empty, Avatar, GameIcon, date, cash } from './ui'
 
-export function PinInput({ login = false }) {
-  return (
-    <label>
-      6-digit PIN
-      <input
-        name="pin"
-        type="password"
-        inputMode="numeric"
-        autoComplete={login ? 'current-password' : 'new-password'}
-        pattern="[0-9]{6}"
-        minLength={6}
-        maxLength={6}
-        required
-      />
-    </label>
-  )
-}
-
 export function Employees() {
   const { data, open } = useCenter()
   return (
     <section className="panel card">
       <h2>Employee access</h2>
-      <p>Each employee signs in with a unique six-digit PIN. Resetting a PIN signs them out.</p>
+      <p>Create an employee login or reset their password here. Changes end their current session.</p>
       {!data.employees.length && <Empty>No employees yet.</Empty>}
       {data.employees.map((x) => (
         <div className="listrow staffRow" key={x.id}>
           <Avatar name={x.name} />
           <div className="grow">
             <b>{x.name}</b>
-            <small>{x.ready ? 'PIN enabled' : 'Needs a PIN'}</small>
+            <small>{x.email || 'Needs email and password'}</small>
           </div>
-          <button className="sub" onClick={() => open('employeePin', x)}>
-            {x.ready ? 'Reset PIN' : 'Set PIN'}
+          <button className="sub" onClick={() => open('employeeAccess', x)}>
+            {x.ready ? 'Reset password' : 'Set login'}
           </button>
           <button
             className="icon owed"

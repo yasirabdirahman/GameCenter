@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { ArrowRight, Plus, Trash2, X, CheckCircle2 } from 'lucide-react'
 import { useCenter, Empty, SearchBox, Bills, Status, date, cash, GameIcon } from './ui'
-import { PinInput, Settlement } from './operations'
+import { Settlement } from './operations'
 import { api } from './api'
 
 const methods = ['ZAAD', 'eDahab', 'Cash']
 const titles = {
   employee: 'Add employee',
-  employeePin: 'Set employee PIN',
+  employeeAccess: 'Set employee login',
   dismiss: 'Delete employee',
   dequeue: 'Remove from waiting list',
   settle: 'Pay multiple bills',
@@ -456,7 +456,7 @@ function Editor({ kind, v }) {
     const { id } = v
     const operations = {
       employee: ['/employees', body, 'Employee added'],
-      employeePin: ['/employees/' + id, body, 'PIN saved', 'PATCH'],
+      employeeAccess: ['/employees/' + id, body, 'Login saved', 'PATCH'],
       dismiss: ['/employees/' + id, {}, 'Employee account deleted', 'DELETE'],
       dequeue: ['/waiting/' + id, {}, 'Removed from waiting list', 'DELETE'],
       result: [
@@ -513,8 +513,34 @@ function Editor({ kind, v }) {
           <input name="name" maxLength={80} required />
         </label>
       )}
-      {kind === 'employeePin' && <p>Assign a new PIN to {v.name}. Any current session will end.</p>}
-      {['employee', 'employeePin'].includes(kind) && <PinInput />}
+      {kind === 'employeeAccess' && <p>Update the login for {v.name}. This ends any open session.</p>}
+      {['employee', 'employeeAccess'].includes(kind) && (
+        <>
+          <label>
+            Employee email
+            <input
+              type="email"
+              name="email"
+              required
+              maxLength={254}
+              autoComplete="off"
+              defaultValue={v.email || ''}
+            />
+          </label>
+          <label>
+            Employee password
+            <input
+              type="password"
+              name="password"
+              required
+              minLength={12}
+              maxLength={256}
+              autoComplete="new-password"
+              placeholder="At least 12 characters"
+            />
+          </label>
+        </>
+      )}
       {kind === 'dismiss' && (
         <p>
           Delete {v.name}’s account and end their access immediately? Their transaction history will be
@@ -693,7 +719,7 @@ function Editor({ kind, v }) {
           ? 'Saving…'
           : {
               employee: 'Save employee',
-              employeePin: 'Save PIN',
+              employeeAccess: 'Save login',
               dismiss: 'Delete account',
               dequeue: 'Remove',
               result: 'Confirm result',
