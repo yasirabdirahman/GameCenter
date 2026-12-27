@@ -9,7 +9,7 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
-    "types": ["node", "vite/client"]
+    "types": ["node", "react"]
   },
-  "include": ["client/src/**/*", "server/**/*.js", "api/**/*.js", "vite.config.js"]
+  "include": ["client/src/**/*", "server/**/*.js", "app/**/*", "next.config.mjs"]
 }

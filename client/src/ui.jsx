@@ -14,7 +14,7 @@ import {
   Minus,
   ArrowUpRight,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import Link from 'next/link'
 
 export const Center = createContext(null)
 export const useCenter = () => useContext(Center)
@@ -227,7 +227,7 @@ export function Stations() {
           })}
         </div>
       ) : (
-        <Empty>No stations here yet. {owner && <Link to="/settings">Manage stations</Link>}</Empty>
+        <Empty>No stations here yet. {owner && <Link href="/settings">Manage stations</Link>}</Empty>
       )}
     </section>
   )
@@ -255,7 +255,7 @@ export function Overview() {
           </section>
         )}
         {owner && (
-          <Link to="/reports" className="hero card">
+          <Link href="/reports" className="hero card">
             <div className="inline">
               <Wallet size={19} />
               Today’s collections
@@ -282,7 +282,7 @@ export function Overview() {
             <img src="/controller.png" alt="" />
           </Link>
         )}
-        <Link to="/sessions" className="metric card">
+        <Link href="/sessions" className="metric card">
           <div className="inline">
             <span className="tile blue">
               <MonitorPlay />
@@ -301,7 +301,7 @@ export function Overview() {
             ))}
           </div>
         </Link>
-        <Link to="/sessions" className="metric card">
+        <Link href="/sessions" className="metric card">
           <div className="inline">
             <span className="tile violet">
               <Gamepad2 />
@@ -312,7 +312,7 @@ export function Overview() {
           <small>Across all stations</small>
         </Link>
         {owner && (
-          <Link to="/bills?status=Outstanding" className="metric card">
+          <Link href="/bills?status=Outstanding" className="metric card">
             <div className="inline">
               <span className="tile amber">
                 <ReceiptText />
@@ -334,7 +334,7 @@ export function Overview() {
       <section className="panel card">
         <div className="sectionHead">
           <h2>Recent bills</h2>
-          <Link className="link inline" to="/bills">
+          <Link className="link inline" href="/bills">
             View all <ArrowRight size={16} />
           </Link>
         </div>

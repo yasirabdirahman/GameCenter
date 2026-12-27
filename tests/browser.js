@@ -2,12 +2,12 @@ import { chromium } from 'playwright'
 import { mkdir } from 'node:fs/promises'
 import { once } from 'node:events'
 import { database } from '../server/db.js'
-import { createApp } from '../server/app.js'
+import { createSite } from '../server/loopback.js'
 import { seedPreview } from './fixtures.js'
 import assert from 'node:assert/strict'
 const db = await database({ local: true })
 const accounts = await seedPreview(db)
-const server = createApp(db).listen(0, '127.0.0.1')
+const server = (await createSite(db)).listen(0, '127.0.0.1')
 await once(server, 'listening')
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const errors = []

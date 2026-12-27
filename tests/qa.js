@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { chromium } from 'playwright'
 import { database } from '../server/db.js'
-import { createApp } from '../server/app.js'
+import { createSite } from '../server/loopback.js'
 import { seedPreview } from './fixtures.js'
 import { createRequire } from 'node:module'
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 const db = await database({ local: true })
 const accounts = await seedPreview(db)
-const server = createApp(db).listen(0, '127.0.0.1')
+const server = (await createSite(db)).listen(0, '127.0.0.1')
 await once(server, 'listening')
 const base = 'http://127.0.0.1:' + server.address().port
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -118,8 +118,8 @@ try {
   await p.getByLabel('Email').fill(accounts.owner.email)
   await p.getByLabel('Password').fill('incorrect')
   await p.keyboard.press('Enter')
-  await p.getByRole('alert').waitFor()
-  assert.match(await p.getByRole('alert').innerText(), /invalid/i)
+  await p.locator('form').getByRole('alert').waitFor()
+  assert.match(await p.locator('form').getByRole('alert').innerText(), /invalid/i)
   // An explicit comparison keeps this check independent of the time of day.
   await p.route(
     '**/api/dashboard',
@@ -293,7 +293,7 @@ try {
     )
     await start.click()
     assert.equal((await result).status(), 409)
-    await phone.getByRole('alert').waitFor()
+    await phone.getByRole('dialog').getByRole('alert').waitFor()
   }
   await phone.getByText('Select another available station').waitFor({ state: 'attached' })
   assert.equal(await start.isDisabled(), true)

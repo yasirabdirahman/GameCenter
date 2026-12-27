@@ -2,53 +2,53 @@
 
 Implementation reference for PRD v1.0 · Single center · One owner and multiple employees
 
-**One React application, one Express API and one PostgreSQL database.** See [README.md](README.md) for local and hosted setup and [TASKS.md](TASKS.md) for the verification checklist. The hosted target is Supabase. Local development uses the same business migration with PGlite, an embedded PostgreSQL engine. Preview records live only in a separate local database.
+**One Next.js application with Supabase Auth and PostgreSQL.** See [README.md](README.md) for local and hosted setup and [TASKS.md](TASKS.md) for the verification checklist. The hosted target is Supabase. Local development uses the same business migration with PGlite, an embedded PostgreSQL engine. Preview records live only in a separate local database.
 
 ## Vercel hosting
 
-Vercel serves the Vite build from `dist`. The rewrites in `vercel.json` send API paths to one Node.js function in `api/backend.js` and route other browser URLs to React. The adapter in `server/vercel.js` forwards Node requests to Express using the platform client IP for login throttling. Each warm instance shares the initial permission checks and a pool of up to two PostgreSQL connections. Failed initialization returns a generic 503 and the next request retries. Runtime settings belong in the Vercel Production environment. The existing Supabase project remains the source of accounts and business records.
+Next.js App Router owns page URLs and `app/api/[...path]/route.js` handles the existing JSON contracts. `server/runtime.js` initializes the restricted Supabase connection lazily and accepts the platform client IP for login throttling only on Vercel. Each warm instance shares the initial permission checks and a pool of up to two PostgreSQL connections. Failed initialization returns a generic 503 and the next request retries. Runtime settings belong in the Vercel Production environment. The existing Supabase project remains the source of accounts and business records.
 
 ## How the app fits together
 
 ```text
 Phone or laptop
-  React screens ── sign in and refresh session ──> Supabase Auth
+  Next.js screens ── owner session refresh     ──> Supabase Auth
        |
        | HTTPS requests with the signed-in user's access token
        v
-  Node.js + Express ── verify identity ───────────> Supabase Auth
+  Next.js API       ── verify identity ───────────> Supabase Auth
        |
        | permission checks, pricing and database transactions
        v
   Supabase PostgreSQL ── shared sessions, bills and history
 ```
 
-The browser talks directly to Supabase only for sign-in and session management. Every business read and write goes through Express. Staff enter match results and confirm wallet or cash payments manually. The app needs an internet connection.
+The browser talks directly to Supabase only for owner session management and recovery. Every business read and write goes through the API. Staff enter match results and confirm wallet or cash payments manually. The app needs an internet connection.
 
 ### Selected stack
 
 | Part | Choice | Why it fits |
 | --- | --- | --- |
-| Frontend | React, Vite, React Router, plain CSS | One responsive interface with a URL for each screen. |
-| Backend | Node.js LTS, Express, JavaScript | Use the same language in the browser and server. Express also serves the production React build. |
+| Frontend | Next.js App Router, React, plain CSS | One responsive interface with a URL for each screen. |
+| Backend | Supabase Auth, PostgreSQL and Next.js Route Handlers | Supabase enforces RLS and transaction constraints. The Node.js server layer validates requests and applies pricing, identity and retry rules. |
 | Data | Supabase Postgres, plain SQL migrations, `pg` | Database constraints protect shared records. One SQL transaction can save a complete checkout. |
-| Sign-in | Supabase Auth and `@supabase/supabase-js` | Supabase handles the owner. Express handles employee email and password sessions. |
+| Sign-in | Supabase Auth and `@supabase/supabase-js` | Supabase handles the owner. The API handles employee email and password sessions. |
 | Tests | Node's test runner, a test database and Playwright | Check calculations, database behavior and real browser flows separately. |
 | Hosting | Vercel static hosting and Functions plus Supabase | One web address for the screens and API, with a managed database. |
 
-The app uses one npm package. React Router handles screen URLs, Vite builds the static files and Express 5 handles the API in a Vercel Function. Next.js would add another routing and server layer to this authenticated workspace without a current need for server-rendered pages. There is no paid infrastructure requirement for local review. Check the project's actual database size, availability, backup and host requirements before choosing a production plan.
+The shared layout keeps the authenticated workspace and dialogs mounted during navigation. Page components use the existing responsive UI. Static HTML contains a loading screen only. User-specific reads and writes use uncached same-origin requests. A loopback adapter attaches isolated PGlite fixtures for browser tests and offline use. Production never falls back to that database.
 
 ### Authentication by environment
 
-- **Owner** uses Supabase email and password. Express validates the bearer token with Supabase and requires an active owner profile. A trusted setup command creates the first owner. Disable public registration before release.
+- **Owner** uses Supabase email and password. The API validates the bearer token with Supabase and requires an active owner profile. A trusted setup command creates the first owner. Disable public registration before release.
 - **Employees** have unique, normalized email addresses and randomly salted scrypt password hashes in the private employee login table. A successful sign-in replaces the existing session with an eight-hour opaque token. Only its digest is stored in the database. Reset, removal and logout revoke it. The API checks active staff status and role on each request.
 - **Local only** uses an explicit loopback-only mode with randomly salted scrypt password hashes and eight-hour opaque sessions stored as token hashes. Logout revokes the token. There is no automatic fallback from failed hosted configuration. Local tests exercise the same API, SQL grants and policies but cannot verify the Supabase identity service.
 
 ### Database access
 
-The hosted login must be a restricted member of the non-login `game_api` role. Express begins a transaction, switches to that role and sets the verified staff UUID in the transaction-local `app.actor` setting. Row-level security (RLS) reveals only that active staff profile. Both staff share this center's operational records. RLS restricts expenses, Cup administration and audits to owners, limits request replay to the original actor and restricts configuration and correction writes. Express additionally checks ownership of each action and the current record state. Payment and discount histories are readable to both roles for individual bills. The browser has no SQL access. The shared operational snapshot is appropriate for a small center. Paginate historical sessions and bills before data volume makes polling expensive.
+The hosted login must be a restricted member of the non-login `game_api` role. The API begins a transaction, switches to that role and sets the verified staff UUID in the transaction-local `app.actor` setting. Row-level security (RLS) reveals only that active staff profile. Both staff share this center's operational records. RLS restricts expenses, Cup administration and audits to owners, limits request replay to the original actor and restricts configuration and correction writes. The API additionally checks ownership of each action and the current record state. Payment and discount histories are readable to both roles for individual bills. The browser has no SQL access. The shared operational snapshot is appropriate for a small center. Paginate historical sessions and bills before data volume makes polling expensive.
 
-Hosted startup checks the login and switches to the restricted role inside a transaction. The server starts only if RLS applies to the private tables, browser roles lack schema access, and the API role cannot rewrite staff roles or audit history. The existing Supabase project now serves production directly. The desktop launcher checks the project fingerprint, and hosted QA rejects the same target before connecting. The production launcher uses a loopback listener and a restricted session pooler login with verified TLS. Owner-only customer updates and deletions are enforced in both Express and RLS.
+Hosted startup checks the login and switches to the restricted role inside a transaction. The server starts only if RLS applies to the private tables, browser roles lack schema access, and the API role cannot rewrite staff roles or audit history. The existing Supabase project now serves production directly. The desktop launcher checks the project fingerprint, and hosted QA rejects the same target before connecting. The production launcher uses a loopback listener and a restricted session pooler login with verified TLS. Owner-only customer updates and deletions are enforced in both the API and RLS.
 
 ## Frontend architecture
 
@@ -77,7 +77,7 @@ Authentication answers who signed in. Authorization determines what that person 
 
 1. Create the owner account in Supabase Auth. [Disable public sign-up](https://supabase.com/docs/guides/auth/general-configuration). Link the owner ID during setup. The owner manages employee access from Employees. Customers have no login.
 2. For the owner, React signs in with the Supabase URL and publishable key. Send the access token as a bearer token on every business request. Let the SDK refresh the session. Clear cached business data on sign-out.
-3. For owners Express verifies the token with [Supabase Auth getUser(token)](https://supabase.com/docs/reference/javascript/auth-getuser) and loads the active profile by verified user ID. Reject invalid or expired credentials with `401`. Deny inactive, missing or unauthorized profiles with `403`. Ignore roles and operator IDs supplied by the browser.
+3. For owners the API verifies the token with [Supabase Auth getUser(token)](https://supabase.com/docs/reference/javascript/auth-getuser) and loads the active profile by verified user ID. Reject invalid or expired credentials with `401`. Deny inactive, missing or unauthorized profiles with `403`. Ignore roles and operator IDs supplied by the browser.
 4. Check permissions on each route and check the record's current state before writing. Filter owner-only fields out of employee responses even when both roles share a screen.
 
 | Action | Employee | Owner |
@@ -89,7 +89,7 @@ Authentication answers who signed in. Authorization determines what that person 
 | Manage prices, discounts, center details, stations, tables, employee access and Cups | No | Yes |
 | Manage expenses, view reports, expense and debt totals and audit history | No | Yes |
 
-Keep application tables in a private `app` schema outside the [Supabase Data API](https://supabase.com/docs/guides/api/securing-your-api). Grant no access to browser roles. Give Express a dedicated database login with only the required permissions, including read-only access to staff roles and insert/read access to audit history. Use separate credentials for migrations. Never expose a database password or service key in React.
+Keep application tables in a private `app` schema outside the [Supabase Data API](https://supabase.com/docs/guides/api/securing-your-api). Grant no access to browser roles. Give the API a dedicated database login with only the required permissions, including read-only access to staff roles and insert/read access to audit history. Use separate credentials for migrations. Never expose a database password or service key in React.
 
 ## Backend architecture
 
@@ -205,13 +205,14 @@ Aggregate payments and discounts per bill before joining them to bills. Otherwis
 ## Project layout
 
 ```text
+app/           Root layout, screen routes, recovery and api/[...path]/route.js
 client/src/    main.jsx, api.js, ui.jsx, pages.jsx, dialogs.jsx and responsive CSS
 public/        Dashboard illustration and brand mark
-server/        index.js, app.js, db.js, auth.js, queries.js, writes.js, pricing.js
+server/        runtime.js, app.js, db.js, auth.js, queries.js, writes.js, pricing.js
 supabase/
   migrations/  Timestamped schema and policy SQL files
 tests/         api.test.js, checkout.js, browser.js, preview.js
-preview/       Desktop and mobile screenshots from the separate preview database
+test-results/  Desktop and mobile screenshots from isolated browser checks
 .env.example   Placeholder settings only
 ```
 
@@ -221,6 +222,6 @@ The implemented flows cover staff access, stations, PS5, pool, checkout, debt co
 
 **Testing.** Run pricing and balance tests on every change. Run API tests against a separate Supabase test project with real constraints and both staff roles. Exercise simultaneous requests and forced failures. Use Playwright for complete phone and laptop workflows. Reconcile a day of real transactions before routine use.
 
-**Deployment.** Use separate test and production Supabase projects. Apply reviewed migrations to test first, then production. Connect Express using a small `pg` pool over TLS with a [direct connection or the session pooler for IPv4](https://supabase.com/docs/guides/database/connecting-to-postgres). Keep `DATABASE_URL` server-only. The public center name, Supabase URL and publishable key are returned to React at runtime by /api/config.
+**Deployment.** Use separate test and production Supabase projects. Apply reviewed migrations to test first, then production. Connect the API using a small `pg` pool over TLS with a [direct connection or the session pooler for IPv4](https://supabase.com/docs/guides/database/connecting-to-postgres). Keep `DATABASE_URL` server-only. The public center name, Supabase URL and publishable key are returned to React at runtime by /api/config.
 
-Use the [Vercel steps](README.md#deploy-to-vercel) to publish the React build and Express function together. The API rewrite must precede the React page fallback. Verify HTTPS, a minimal health check, backups and a test restore. Keep the previous release available and make schema changes compatible with it. See the release checklist in [TASKS.md](TASKS.md) for the pilot and rollback procedure.
+Use the [Vercel steps](README.md#deploy-to-vercel) to publish Next.js pages and Route Handlers together. Keep the framework defaults for routing and output. Verify HTTPS, a minimal health check, backups and a test restore. Keep the previous release available and make schema changes compatible with it. See the release checklist in [TASKS.md](TASKS.md) for the pilot and rollback procedure.

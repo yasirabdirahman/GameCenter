@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { database } from '../server/db.js'
 import { provision } from '../server/auth.js'
-import { createApp } from '../server/app.js'
+import { createSite } from '../server/loopback.js'
 
 const db = await database({ local: true })
 const account = {
@@ -13,7 +13,7 @@ const account = {
   role: 'owner',
 }
 await provision(db, account)
-const server = createApp(db).listen(0, '127.0.0.1')
+const server = (await createSite(db)).listen(0, '127.0.0.1')
 await once(server, 'listening')
 const base = 'http://127.0.0.1:' + server.address().port
 const browser = await chromium.launch({ channel: 'chrome' })

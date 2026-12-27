@@ -2,9 +2,10 @@ let auth, local, recovery
 async function request(path, options = {}) {
   const response = await fetch('/api' + path, options)
   const data = await response.json().catch(() => ({
-    error: import.meta.env.DEV
-      ? 'Cannot reach the local server. Run npm run dev in the project folder, then try again.'
-      : 'Server unavailable. Check your connection and try again.',
+    error:
+      process.env.NODE_ENV === 'development'
+        ? 'Cannot reach the local server. Run npm run dev in the project folder, then try again.'
+        : 'Server unavailable. Check your connection and try again.',
   }))
   if (!response.ok)
     throw Object.assign(new Error(data.error || 'Something went wrong.'), { status: response.status })

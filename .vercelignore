@@ -36,3 +36,4 @@ tests/
 supabase/
 *.md
 *.cmd
+.next/

@@ -1,6 +1,6 @@
 import { Tournament } from './operations'
 import { useState, useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, useRouter } from 'next/navigation'
 import { Plus, ChevronRight, Pencil, RotateCcw } from 'lucide-react'
 import {
   useCenter,
@@ -108,7 +108,8 @@ export function Customers() {
 export function BillPage() {
   const { data, open } = useCenter()
   const [query, set] = useState('')
-  const [params, setParams] = useSearchParams()
+  const params = useSearchParams(),
+    router = useRouter()
   const tab = params.get('status') || 'All'
   const list = data.bills.filter(
     (b) =>
@@ -122,7 +123,9 @@ export function BillPage() {
         <Tabs
           items={['All', 'Outstanding', 'Paid']}
           value={tab}
-          onChange={(status) => setParams({ status })}
+          onChange={(status) =>
+            router.push('/bills?status=' + encodeURIComponent(status), { scroll: false })
+          }
         />
       </div>
       {list.some((b) => b.balance && !b.frozen) && (

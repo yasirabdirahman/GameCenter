@@ -1,6 +1,8 @@
+'use client'
+
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
-import { createRoot } from 'react-dom/client'
-import { BrowserRouter, NavLink, Navigate, useLocation } from 'react-router-dom'
+import Link from 'next/link'
+import { redirect, usePathname } from 'next/navigation'
 import {
   ListOrdered,
   UserCog,
@@ -20,31 +22,26 @@ import {
   CheckCircle2,
   PanelLeft,
 } from 'lucide-react'
-import '@fontsource-variable/inter'
-import './styles.css'
-import './mobile.css'
 import { initialize, api, login, requestReset, resetPassword, logout } from './api'
-import { Center, Logo, Overview, Avatar, date, initials } from './ui'
-import { Sessions, Customers, Cups, Settings, Reports, BillPage } from './pages'
-import { Waiting, Employees } from './operations'
+import { Center, Logo, Avatar, date, initials } from './ui'
 import { Dialog } from './dialogs'
-/** @type {Record<string, [string, import('lucide-react').LucideIcon, React.ComponentType, string?, string?, boolean?]>} */
+/** @type {Record<string, [string, import('lucide-react').LucideIcon, string?, string?, boolean?]>} */
 const pages = {
-  '/': ['Dashboard', LayoutDashboard, Overview, 'New session', 'start'],
-  '/sessions': ['Sessions', Gamepad2, Sessions, 'New session', 'start'],
-  '/waiting': ['Waiting List', ListOrdered, Waiting],
-  '/customers': ['Customers', Users, Customers, 'Add customer', 'newCustomer'],
-  '/bills': ['Bills', ReceiptText, BillPage],
-  '/cups': ['Cups', Trophy, Cups, 'Create Cup', 'cup', true],
-  '/reports': ['Reports', ChartNoAxesCombined, Reports, 'Add expense', 'expense', true],
-  '/employees': ['Employees', UserCog, Employees, 'Add employee', 'employee', true],
-  '/settings': ['Settings', Gear, Settings, null, null, true],
+  '/': ['Dashboard', LayoutDashboard, 'New session', 'start'],
+  '/sessions': ['Sessions', Gamepad2, 'New session', 'start'],
+  '/waiting': ['Waiting List', ListOrdered],
+  '/customers': ['Customers', Users, 'Add customer', 'newCustomer'],
+  '/bills': ['Bills', ReceiptText],
+  '/cups': ['Cups', Trophy, 'Create Cup', 'cup', true],
+  '/reports': ['Reports', ChartNoAxesCombined, 'Add expense', 'expense', true],
+  '/employees': ['Employees', UserCog, 'Add employee', 'employee', true],
+  '/settings': ['Settings', Gear, null, null, true],
 }
-function App() {
+export default function Workspace({ children }) {
   const [mode, setMode] = useState('login'),
     [notice, setNotice] = useState('')
   const [brand, setBrand] = useState('Game Center')
-  const { pathname } = useLocation()
+  const pathname = usePathname()
   const [data, D] = useState(null),
     [phase, P] = useState('loading'),
     [error, E] = useState(''),
@@ -54,7 +51,8 @@ function App() {
     [menu, N] = useState(false),
     [compact, K] = useState(false),
     [busy, B] = useState(false)
-  const lock = useRef(false),
+  const booted = useRef(false),
+    lock = useRef(false),
     retry = useRef(/** @type {{signature:string,key:string}|null} */ (null)),
     timer = useRef(/** @type {ReturnType<typeof setTimeout>|null} */ (null)),
     menuButton = useRef(null),
@@ -190,7 +188,10 @@ function App() {
     }
   }
   useEffect(() => {
-    boot()
+    if (!booted.current) {
+      booted.current = true
+      boot()
+    }
   }, [boot])
   useLayoutEffect(() => {
     if (modal || !dialogOpener.current) return
@@ -199,17 +200,6 @@ function App() {
     if (trigger.isConnected && getComputedStyle(trigger).visibility === 'visible') trigger.focus()
     else menuButton.current?.focus()
   }, [modal])
-  useLayoutEffect(() => {
-    const screen =
-      phase === 'ready'
-        ? pages[pathname]?.[0]
-        : phase === 'login'
-          ? 'Sign in'
-          : phase === 'error'
-            ? 'Unable to connect'
-            : 'Loading'
-    document.title = (screen || 'Dashboard') + ' · ' + brand
-  }, [pathname, phase, brand])
   useLayoutEffect(() => {
     if (!menu) return
     menuClose.current?.focus()
@@ -227,10 +217,11 @@ function App() {
     }
   }, [menu])
   useEffect(() => {
-    close()
+    // Cleaning a recovery URL must not erase the expired-link message.
+    if (phase === 'ready') close()
     N(false)
     window.scrollTo(0, 0)
-  }, [pathname])
+  }, [pathname, phase])
   useEffect(() => {
     if (phase !== 'ready') return
     let pending = false
@@ -262,6 +253,7 @@ function App() {
   if (phase === 'loading')
     return (
       <div className="center" role="status">
+        <title>{'Loading · ' + brand}</title>
         <Logo name={brand} />
         <div className="spinner" />
         Loading workspace…
@@ -270,6 +262,7 @@ function App() {
   if (phase === 'error')
     return (
       <div className="center">
+        <title>{'Unable to connect · ' + brand}</title>
         <Logo name={brand} />
         <p role="alert">{issue || 'Unable to load your workspace.'}</p>
         <button className="primary" onClick={boot}>
@@ -287,6 +280,9 @@ function App() {
     }
     return (
       <div className="center sign">
+        <title>
+          {(reset ? 'Reset password' : forgot ? 'Forgot password' : 'Sign in') + ' · ' + brand}
+        </title>
         <form
           key={mode}
           className="card stack"
@@ -381,11 +377,12 @@ function App() {
   }
   const owner = data.user.role === 'owner',
     page = pages[pathname]
-  if (!page || (page[5] && !owner)) return <Navigate to="/" replace />
-  const [title, , Page, button, action] = page
+  if (!page || (page[4] && !owner)) return redirect('/')
+  const [title, , button, action] = page
   const live = data.sessions.filter((s) => s.state !== 'closed').length
   return (
     <Center.Provider value={{ data, open, close, submit, owner, busy, signOut }}>
+      <title>{title + ' · ' + brand}</title>
       <div className={'shell ' + (menu ? 'show ' : '') + (compact ? 'compact' : '')}>
         {menu && (
           <button
@@ -409,16 +406,22 @@ function App() {
           </div>
           <nav>
             <small>Workspace</small>
-            {Object.entries(pages).map(([path, [label, Icon, , , , restricted]]) =>
+            {Object.entries(pages).map(([path, [label, Icon, , , restricted]]) =>
               restricted && !owner ? null : (
                 <React.Fragment key={path}>
                   {path === '/reports' && <small>Management</small>}
-                  <NavLink title={label} to={path} onClick={() => N(false)}>
+                  <Link
+                    title={label}
+                    href={path}
+                    className={pathname === path ? 'active' : undefined}
+                    aria-current={pathname === path ? 'page' : undefined}
+                    onClick={() => N(false)}
+                  >
                     <Icon size={20} />
                     <span>{label}</span>
                     {path === '/waiting' && data.waiting?.length > 0 && <b>{data.waiting.length}</b>}
                     {path === '/sessions' && live > 0 && <b>{live}</b>}
-                  </NavLink>
+                  </Link>
                 </React.Fragment>
               ),
             )}
@@ -509,7 +512,7 @@ function App() {
                 {error}
               </div>
             )}
-            <Page />
+            {children}
           </div>
         </main>
         {modal && <Dialog key={modal.kind + (modal.v.id || '')} modal={modal} error={error} />}
@@ -523,8 +526,3 @@ function App() {
     </Center.Provider>
   )
 }
-createRoot(document.getElementById('root')).render(
-  <BrowserRouter>
-    <App />
-  </BrowserRouter>,
-)

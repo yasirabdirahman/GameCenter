@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { once } from 'node:events'
 import { database, one, asStaff, verifyRuntime } from '../server/db.js'
 import { provision } from '../server/auth.js'
-import { createApp } from '../server/app.js'
+import { createApp } from '../server/loopback.js'
 import { price, day } from '../server/pricing.js'
 
 process.env.NODE_ENV = 'test'

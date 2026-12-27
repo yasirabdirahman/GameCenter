@@ -4,12 +4,12 @@
 
 | Check | Verified result | Remaining verification |
 | --- | --- | --- |
-| Production build | Vite and Vercel routing checks passed locally | Manual Vercel deployment and HTTPS check |
+| Production build | Next.js production build and API routing passed locally | Manual Vercel deployment and HTTPS check |
 | Unit and API tests | 28 passed locally. Covered CRUD, database restart, staff access, role downgrade and retry, rollback, duplicate requests and reporting dates | Operating-day trial |
 | Supabase production | Existing database retained, public signup disabled, RLS on 22 tables, anonymous dashboard denied | Review historical QA records and reconcile actual balances |
 | Chrome layout checks | Owner at 1440 and 390 pixels, employee at 1280 and 360 pixels passed | Physical phone and laptop on the same hosted database |
 | Browser checkout | PS5, pool 1v1, pool 2v2, Cup registration, partial payment and report totals passed on an isolated database | End-of-day reconciliation against real cash and wallet records |
-| Browser QA | Keyboard, form, role redirects, error recovery, ten internal URLs and four assets passed. Automated accessibility checks passed | Screen reader, touch, high zoom and other browsers |
+| Browser QA | Keyboard, form, role redirects, error recovery, ten internal URLs and thirteen assets passed. Automated accessibility checks passed | Screen reader, touch, high zoom and other browsers |
 | Code quality | Type checking, ESLint and formatting checks passed | Review the ESLint 9 deprecation before the next tooling upgrade |
 
 See the [QA report](TEST_REPORT.md) for commands, acceptance results, fixes and release blockers.
@@ -25,9 +25,17 @@ Use [ARCHITECTURE.md](ARCHITECTURE.md) for the design and database relationships
 - [x] Test admin-only recovery with an isolated provider and browser simulation.
 - [ ] Confirm the SMTP sender and test real mail delivery after deployment.
 
+## Next.js and Supabase migration
+
+- [x] Move all pages and the shared workspace to Next.js App Router. Keep existing URLs, permissions and staff sessions.
+- [x] Replace the development proxy and separate API server with one same-origin Next.js Route Handler. Keep Supabase Auth for owners and private Supabase PostgreSQL storage for employee credentials, access controls and business records.
+- [x] Retain isolated local preview and offline development. Keep fixture data out of the production build.
+- [x] Run production build, Node checks, browser workflows, accessibility and mocked recovery. Verify hosted health, public configuration and anonymous denial without production writes.
+- [ ] Complete Vercel sign-in and verify a production deployment, both roles and recovery delivery on the final domain.
+
 ## Vercel hosting
 
-- [x] Configure the Vite build, Express function, API routing and React refresh fallback.
+- [x] Configure Next.js App Router with a single Node.js API entry point and native deep links.
 - [x] Verify local API startup retry, permissions, email login rate limiting, logout, waiting list persistence and report query handling.
 - [x] Validate Vercel routing rules and check the JavaScript API entry point with local HTTP requests.
 - [ ] Complete the [manual Vercel deployment](README.md#deploy-to-vercel) and verify HTTPS, deep links, owner and employee email login on the assigned domain.
@@ -47,7 +55,7 @@ Use [ARCHITECTURE.md](ARCHITECTURE.md) for the design and database relationships
 
 ## Phase 1 — Connect the app and sign in
 
-- [x] Create one npm project with React, Vite, Express and a development proxy from `/api` to Express. Add scripts for development, tests, production build and start.
+- [x] Use a single Next.js project with App Router and same-origin `/api` routes. Add scripts for development, tests, production build and start.
 - [x] Complete the original hosted staging checks before using this database for production. Apply the schema and subsequent migrations, create the restricted login and verify browser roles cannot access the private schema.
 - [x] Keep local secrets in an ignored environment file. Document the public Supabase URL, publishable key and server-only database connection in `.env.example` with placeholders.
 - [ ] Verify deployed login for each role, logout and Gmail recovery after configuring the Vercel URL.
@@ -143,7 +151,7 @@ Write the tests as each feature is built. Use invented customer data and a separ
 
 ## Session updates
 
-- [x] Start Vite and the configured API from one launcher. Verify both ports after startup.
+- [x] Serve screens and API on one port with the Next.js launcher.
 - [x] Rename the center across login, navigation and page titles.
 - [x] Confirm empty cancellation on staging, release the station and block cancellation after scoring in API tests.
 - [x] Combine dashboard data queries and update games directly from confirmed write responses.
@@ -160,7 +168,7 @@ Write the tests as each feature is built. Use invented customer data and a separ
 - [x] Run isolated API, persistence and browser suites. Confirm a former owner cannot retrieve a saved expense response after changing to employee.
 - [x] Retest station conflicts, keyboard focus, contrast, metadata and dashboard trend direction.
 - [x] Verify hosted Auth, schema grants and RLS, including employee denial of customer edits and deletions. Repeat simultaneous station, match, payment and Cup requests across independent database connections.
-- [x] Verify the original Vite page and the built site reach Express. Confirm both QA roles can sign in, reload and sign out in Chrome.
+- [x] Verify the Next.js pages reach the application API. Confirm both QA roles can sign in, reload and sign out in Chrome.
 - [x] Match both migration filenames to Supabase history and verify the two RLS query plans with EXPLAIN.
 - [ ] Repeat the staff workflows on physical devices, including touch and screen reader checks.
 

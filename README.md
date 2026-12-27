@@ -1,6 +1,6 @@
 # Game Center
 
-A React dashboard for a single PS5 and pool center. Express handles the business rules and all database operations. The production target is Supabase PostgreSQL with Supabase Auth. See [the architecture and API contracts](ARCHITECTURE.md) and [release checklist](TASKS.md).
+A Next.js App Router dashboard for one PS5 and pool center. Supabase PostgreSQL stores records and enforces row-level access. Supabase Auth manages the owner. Next.js Route Handlers check requests, validate employee sessions and run transactions against Supabase. See [the architecture and API contracts](ARCHITECTURE.md) and [release checklist](TASKS.md).
 
 ## Daily operations
 
@@ -13,10 +13,10 @@ A React dashboard for a single PS5 and pool center. Express handles the business
 
 ## Deploy to Vercel
 
-Use the folder containing `vercel.json`, `api/backend.js`, `package.json` and `client`. Uploading only `dist` omits the backend. The local Vercel configuration must be included in your source before importing it from GitHub. A manual CLI deployment from this folder works without a Git push.
+Deploy the repository root with `app/`, `client/`, `server/`, `public/`, `next.config.mjs`, `package.json`, `package-lock.json` and `vercel.json`. Use the same Supabase project and credentials to retain business records, staff and prices. This framework change requires no database reset or new migration.
 
 1. Use a Vercel plan that permits commercial hosting for the business. In PowerShell at the repository root, sign in with `npx.cmd vercel@latest login`. Run [`npx.cmd vercel@latest link`](https://vercel.com/docs/cli/link), select the intended team, and create or select the Game Center project. Use `./` as the root. Keep Git integration disconnected for manual-only releases. Never overwrite a private local environment file if asked to pull settings.
-2. Select Vite and Node.js 24.x in the project settings. [vercel.json](vercel.json) sets the build command `npm run build`, output directory `dist` and London function region. Keep the Express API in [api/backend.js](api/backend.js). The server handles JSON parsing and authentication under `/api/*`. Vercel serves the static files and sends other browser routes to React.
+2. Select **Next.js** with Node.js 24.x. Clear old output directory and routing overrides. Use `npm run build` and the framework output default. London is configured in [vercel.json](vercel.json). Next.js serves both pages and `/api/*`.
 3. In the Vercel dashboard, open the project, then **Settings → Environment Variables**. Add only these five names for **Production**. Copy the values from the private desktop runtime file below. Use the sensitive option for the database login and PIN secret. Never put secrets in the repository, browser variables, shell arguments or preview deployments.
 
 | Name | Value |
@@ -41,13 +41,13 @@ Use the folder containing `vercel.json`, `api/backend.js`, `package.json` and `c
 
 ## Open the live Supabase app on this PC
 
-**Windows.** Use the verified Vercel URL after deployment. For a local frontend, double-click [Start Game Center.cmd](Start%20Game%20Center.cmd) or run `npm.cmd run dev`. Open [port 5173](http://127.0.0.1:5173) and leave the terminal open. Stop any local test API on port 3000 first. If a server is already running there, Vite reuses it.
+**Windows.** Use the verified Vercel URL after deployment. For a local frontend, double-click [Start Game Center.cmd](Start%20Game%20Center.cmd) or run `npm.cmd run desktop` after a build. After updating the source, rebuild with `npm.cmd run build`. Use `npm.cmd run dev` for hot reload against live Supabase. Open [port 5173](http://127.0.0.1:5173) and leave the terminal open. The same Next.js process serves the screens and API.
 
 **Built site only.** With Node.js 24.14 or newer, run `npm.cmd run build` then `npm.cmd run production`. Open [port 3000](http://127.0.0.1:3000). This launcher uses live Supabase. Any saved change affects the online app.
 
 The production launcher reads `%LOCALAPPDATA%\GameCenter\production\.env` on Windows or `~/.config/GameCenter/production/.env` elsewhere. Keep the five runtime values, `PRODUCTION_PROJECT_REF` and `PRODUCTION_POOLER_HOST` outside Git and synced folders. The launcher checks the project fingerprint in `server/hosted.js` and the restricted database login. Only the public project URL and publishable key go to the browser. Do not copy the old setup credentials to production.
 
-[Vite on port 5173](http://127.0.0.1:5173) forwards `/api` to port 3000. If it says “Server unavailable”, check [API health](http://127.0.0.1:3000/api/health) and run the launcher again if necessary. Refresh the page. Only one Express environment can listen on port 3000 at a time.
+For a connection error, open [development health](http://127.0.0.1:5173/api/health) or [production health](http://127.0.0.1:3000/api/health) for the server you started. Check the private runtime settings and network connection if you receive 503. The next request retries startup.
 
 Run `npm test` for isolated local checks. Legacy hosted QA scripts are disabled for this project, including when `ALLOW_ISOLATED_QA=yes` is set. Never run old versions of hosted test scripts against the live database. See the [QA report](TEST_REPORT.md) for the history.
 
@@ -80,7 +80,7 @@ Owners can archive customers who have bills, sessions or Cup entries. This hides
 1. Copy `.env.example` to `.env` or supply equivalent environment variables. For local setup set only `STAFF_NAME`, `STAFF_EMAIL`, `STAFF_PASSWORD` (at least 12 characters) and `STAFF_ROLE` (`owner`).
 2. Run `npm run staff:local` once. Remove the temporary values. The owner adds employees in the application. Customers register from Customers or Checkout.
 3. Run `npm run build`, then `npm run local`. Open [the local application](http://127.0.0.1:3000). Add stations and review prices in Settings. No external services are needed.
-4. For hot reload, keep that server running on port 3000, open another terminal and run `npm run dev`. Open the Vite URL shown in the terminal. It proxies API requests to Express.
+4. For offline hot reload, stop the local server and run `npm run local:dev`. The `npm run dev` launcher uses the live database.
 
 PGlite runs the PostgreSQL migration at first startup and saves the local database in `.local/postgres`. Only one process should use a local data directory at a time. Stop it before provisioning another local account. Local identities, sessions and databases are separate from Supabase. Use local mode for development only. This workspace is inside OneDrive. Keep live secrets in a secret manager or environment variables outside synced folders.
 
@@ -106,19 +106,20 @@ GRANT game_api TO game_web;
 
 ### Hosted startup checks
 
-Before accepting traffic, Express rejects an administrator login, verifies that it can switch to `game_api`, and checks that row-level security applies to the private tables. It also rejects browser access to the `app` schema and unintended write access to staff or audit history. If startup fails, verify the migration, login membership, grants, and TLS settings. Keep the checks enabled.
+On the first API request, the Next.js handler rejects an administrator login, verifies that it can switch to `game_api`, and checks that row-level security applies to the private tables. It also rejects browser access to the `app` schema and unintended write access to staff or audit history. If startup fails, verify the migration, login membership, grants, and TLS settings. Keep the checks enabled.
 
 ## Checks
 
 | Command | Coverage |
 | --- | --- |
 | `npm test` | Unit and HTTP integration tests with a fresh temporary PostgreSQL directory, restricted database role, rollback, retries, reports, authentication, permissions and restart persistence. |
-| `npm run build` | Production React build in `dist`. |
+| `npm run build` | Next.js production build in `.next`. |
 | `npm run test:checkout` | Headless Google Chrome with a temporary in-memory database and newly provisioned test user. Exercises real forms and payments. Run after the build. |
 | `npm run test:browser` | Starts an isolated test server, checks owner and employee screens, mobile layout, empty search and logout, then writes screenshots under `test-results/`. |
 | `npm run test:qa` | Exercises keyboard navigation, simulated service failure and recovery, redirects from owner-only pages, links, page titles, two browser contexts and automated axe accessibility checks. |
+| `npm run test:recovery` | Simulated owner recovery and invalid links. No mail is sent. |
 | `npm run typecheck` | TypeScript checks the JavaScript and JSX application code without emitting files. |
-| `npm run lint` | ESLint checks the client, server, tests and Vite configuration. Warnings fail the check. |
+| `npm run lint` | ESLint checks the client, server, tests and Next.js configuration. Warnings fail the check. |
 
 Run `npm run build` before the Chrome suites. Each starts a temporary server with its own PGlite database and test accounts. No preview server, production settings or Supabase credentials are needed. The browser checks expect Google Chrome installed and use Playwright. Local tests use PGlite's serialized connection. They cannot certify hosted Supabase Auth, production TLS, connection pooling or multi-connection locking. See [TEST_REPORT.md](TEST_REPORT.md) for the last QA run and release gates.
 

@@ -1,5 +1,18 @@
 # Game Center QA report
 
+## Next.js and Supabase migration
+
+- Next.js 16.5 production build passed. The App Router built nine workspace routes, password recovery and a dynamic Node API. The server trace excluded PGlite, SQL migrations, tests and local environment files.
+- All 28 Node tests passed with isolated accounts and embedded PostgreSQL. Coverage includes authentication, permissions, CRUD, database restart, transaction rollback, duplicate writes, login limits, role changes and recovery from a simulated failed API startup.
+- Playwright and Chrome passed `test:browser`, `test:checkout`, `test:qa` and `test:recovery`. Verified shared sign-in, employee management, queues, sessions, PS5 and both Pool formats, optional customers, combined bills, payments, manual Cups, reports, protected redirects and logout. Checked keyboard navigation, mobile and desktop layouts, metadata, 10 URLs and 13 assets. Automated axe checks passed.
+- Fixed a stale tab title after changing the Bills filter and an expired-link warning that disappeared during URL cleanup. Scoped alert checks to the form or dialog to avoid the route announcer. Ensured failed browser assertions set a failing process exit status. Reran the affected suites successfully.
+- Read-only hosted smoke test through a local Next.js production build passed. Supabase runtime privilege and RLS checks succeeded. Health and configuration returned 200. Dashboard and reports rejected anonymous reads with 401. No schema or production record changes were required.
+- The write tests used isolated local databases. Hosted concurrent writes on independent connections, live owner and employee sign-in, actual mail delivery, Vercel HTTPS and its recovery callback remain unverified for this build. Test mail was mocked. Existing credential rotation, backup, recovery and shared rate-limiting work remains open.
+
+## Previous releases
+
+The sections below record earlier versions and their test results.
+
 ## Shared staff sign-in and admin recovery
 
 - Supabase recorded migration `20261224121915_employee_email_access`. Read-only checks confirmed one active admin, one employee awaiting setup, RLS on all application tables, restricted runtime access and no anonymous or authenticated browser execution of the owner lookup. The security advisor reported that leaked password protection is disabled.

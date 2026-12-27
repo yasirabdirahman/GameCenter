@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { directory, stage } from '../server/staging.js'
 import { authClient } from '../server/auth.js'
 import { database, verifyRuntime, asStaff, one, rows } from '../server/db.js'
-import { createApp } from '../server/app.js'
+import { createApp } from '../server/loopback.js'
 
 const accounts = JSON.parse(readFileSync(join(directory, 'accounts.json'), 'utf8'))
 const url = stage.SUPABASE_URL,

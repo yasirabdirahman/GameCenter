@@ -1,5 +1,5 @@
-import { database, verifyRuntime } from './db.js'
-import { createApp } from './app.js'
+import { database } from './db.js'
+import { createSite } from './loopback.js'
 import { authClient, provision } from './auth.js'
 import { resolve } from 'node:path'
 const env = process.env,
@@ -36,37 +36,10 @@ if (setup) {
     await db.close()
   }
 } else {
-  if (!local && !/^(sb_publishable_)/.test(env.SUPABASE_PUBLISHABLE_KEY || ''))
-    throw Error('A Supabase publishable key is required.')
-  if (!local) {
-    while (true) {
-      try {
-        await db.tx(verifyRuntime)
-        break
-      } catch (error) {
-        if (
-          env.GAME_CENTER_RETRY_CONNECT === '1' &&
-          (['ENOTFOUND', 'ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN', 'ECONNREFUSED'].includes(error.code) ||
-            error.message?.includes('connection timeout'))
-        ) {
-          console.error('Waiting for the Supabase connection. Retrying in 10 seconds.')
-          await new Promise((resolve) => setTimeout(resolve, 10000))
-          continue
-        }
-        await db.close()
-        console.error(
-          'Database startup check failed.',
-          error.code || 'Verify the restricted login and RLS.',
-        )
-        process.exit(1)
-      }
-    }
-  }
-  const app = createApp(db, { url: env.SUPABASE_URL, key: env.SUPABASE_PUBLISHABLE_KEY })
+  if (!local) throw Error('Use npm start for hosted mode.')
+  const app = await createSite(db, process.argv.includes('--dev'))
   const port = Number(env.PORT || 3000)
-  const server = app.listen(port, local ? '127.0.0.1' : env.HOST || '0.0.0.0', () =>
-    console.log('Game Center running on port', port),
-  )
+  const server = app.listen(port, '127.0.0.1', () => console.log('Game Center running on port', port))
   for (const sig of ['SIGINT', 'SIGTERM'])
     process.once(sig, () =>
       server.close(async () => {

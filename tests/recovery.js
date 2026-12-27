@@ -1,20 +1,18 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import express from 'express'
+import { withPages } from '../server/loopback.js'
 
-const app = express()
 const provider = 'https://auth.example.invalid'
-app.get('/api/config', (_req, res) =>
-  res.json({ url: provider, key: 'sb_publishable_fixture', name: 'Demo' }),
-)
 let requested = 0
-app.post('/api/forgot-password', express.json(), (req, res) => {
-  if (req.body.email === 'admin@example.test') requested++
-  res.json({ ok: true })
+const app = await withPages(async (request) => {
+  const path = new URL(request.url).pathname
+  if (path === '/api/config')
+    return Response.json({ url: provider, key: 'sb_publishable_fixture', name: 'Demo' })
+  if (path === '/api/forgot-password' && (await request.json()).email === 'admin@example.test')
+    requested++
+  return Response.json({ ok: true })
 })
-app.use(express.static('dist'))
-app.get('/reset-password', (_req, res) => res.sendFile('index.html', { root: 'dist' }))
 const server = app.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const base = 'http://127.0.0.1:' + server.address().port

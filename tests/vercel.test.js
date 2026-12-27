@@ -1,44 +1,42 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
-import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
-import backend from '../api/backend.js'
+import * as endpoints from '../app/api/[...path]/route.js'
 import { database } from '../server/db.js'
-import { createApp } from '../server/app.js'
+import { createApi } from '../server/app.js'
 import { provision } from '../server/auth.js'
-import { vercelHandler } from '../server/vercel.js'
+import { createHandler } from '../server/runtime.js'
 
-async function serve(t, handler) {
-  const server = createServer(handler).listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  t.after(() => new Promise((resolve) => server.close(resolve)))
-  const base = 'http://127.0.0.1:' + server.address().port
+function serve(handler) {
+  const base = 'http://127.0.0.1'
   return async (path, status, body, token, ip = '192.0.2.15') => {
-    const res = await fetch(base + path, {
-      method: body ? 'POST' : 'GET',
-      headers: {
-        'x-vercel-forwarded-for': ip,
-        'x-forwarded-for': '198.51.100.77',
-        ...(token ? { authorization: 'Bearer ' + token } : {}),
-        ...(body ? { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    })
+    const res = await handler(
+      new Request(base + path, {
+        method: body ? 'POST' : 'GET',
+        headers: {
+          'x-vercel-forwarded-for': ip,
+          'x-forwarded-for': '198.51.100.77',
+          ...(token ? { authorization: 'Bearer ' + token } : {}),
+          ...(body
+            ? { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }
+            : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+    )
     assert.equal(res.status, status, path)
     assert.match(res.headers.get('cache-control'), /no-store/)
     return res.json()
   }
 }
 
-test('Vercel API routes precede the browser fallback and use one function', () => {
+test('Vercel uses the native Next.js Node route for every supported method', () => {
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
-  assert.deepEqual(config.rewrites, [
-    { source: '/api', destination: '/api/backend' },
-    { source: '/api/(.*)', destination: '/api/backend' },
-    { source: '/(.*)', destination: '/index.html' },
-  ])
-  assert.equal(typeof backend, 'function')
+  assert.equal(config.framework, 'nextjs')
+  assert.equal(config.rewrites, undefined)
+  assert.equal(endpoints.runtime, 'nodejs')
+  for (const method of ['GET', 'POST', 'PATCH', 'DELETE'])
+    assert.equal(typeof endpoints[method], 'function')
 })
 
 test('Vercel handler retries failed startup and shares the checked app across requests', async (t) => {
@@ -47,11 +45,11 @@ test('Vercel handler retries failed startup and shares the checked app across re
   const owner = { email: 'owner@example.test', password: crypto.randomUUID() }
   await provision(db, { ...owner, role: 'owner', name: 'Test Owner' })
   let starts = 0
-  const handler = vercelHandler(async () => {
+  const handler = createHandler(async () => {
     if (++starts === 1) throw Error('Simulated cold start failure')
-    return createApp(db)
-  })
-  const call = await serve(t, handler)
+    return createApi(db)
+  }, true)
+  const call = serve(handler)
   await call('/index.html', 404)
   assert.equal(starts, 0)
   assert.match((await call('/api/health', 503)).error, /API unavailable/)

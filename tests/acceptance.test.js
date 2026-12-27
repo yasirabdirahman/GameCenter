@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { database, one } from '../server/db.js'
 import { provision, hash, requestRecovery } from '../server/auth.js'
 import { day } from '../server/pricing.js'
-import { createApp } from '../server/app.js'
+import { createApp } from '../server/loopback.js'
 
 test('isolated PRD acceptance and permission checks', async (t) => {
   const db = await database({ local: true })
