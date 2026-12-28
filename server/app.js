@@ -228,21 +228,24 @@ export function createApi(db, config = {}) {
       ) {
         status = 503
         message = 'Cannot reach the database. Check your internet connection and try again.'
+      } else if (e.code === 'GC001' && /^\d+$/.test(e.detail)) {
+        status = 409
+        message =
+          'Cannot delete this customer. Outstanding balance: ' +
+          BigInt(e.detail).toLocaleString('en-US') +
+          ' SLSH. Settle the balance first.'
       } else if (e.code === '23505') {
         status = 409
         message =
           {
             employee_logins_email_key: 'That email is already in use.',
             station_busy: 'This station is already in use.',
-            cup_members_pkey: 'A player is already registered for this Cup.',
+            unique_cup_player: 'A player is already registered for this Cup.',
             stations_name_key: 'That station name is taken.',
           }[e.constraint] || 'This entry already exists or was already corrected.'
       } else if (e.code === '23503') {
         status = 409
-        message =
-          request.method === 'DELETE' && url.pathname.startsWith('/api/customers/')
-            ? 'This customer has records. Use Archive to keep their history and balances.'
-            : 'This record is in use or no longer exists.'
+        message = 'This record is in use or no longer exists.'
       } else if (e.code === '42501') {
         status = 403
         message = 'Access denied.'

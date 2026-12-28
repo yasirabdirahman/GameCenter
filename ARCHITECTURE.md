@@ -113,8 +113,7 @@ All paths below start with `/api`. Send JSON with `Authorization: Bearer <token>
 | GET `/me`, GET `/dashboard` | Active profile or screen data containing settings, prices, stations, sessions with matches and totals, customers, bill summaries and today’s count and collections. Both roles receive queues. Owners additionally receive employee names and PIN readiness, Cups, results, entries, debt and yesterday’s total. |
 | POST `/stations`, PATCH `/stations/:id` | Create with name and kind. Edit with name, active and version. Use deactivation for history. |
 | PATCH `/settings` | Name, version and prices keyed by PS5, Pool 1v1 and Pool 2v2. |
-| PATCH `/customers/:id/archive` | Owner sends version and archived boolean. Preserves balances and records an audit entry. |
-| POST `/customers`, PATCH or DELETE `/customers/:id` | Create with name and optional phone. Owner edits also require version. Delete accepts version and works only on unreferenced customers. |
+| POST `/customers`, PATCH or DELETE `/customers/:id` | Create with name and optional phone. Owner updates and deletes require version. DELETE returns 409 with the outstanding amount if the customer owes money. |
 | POST `/sessions` | Send stationId and activity. Returns the opened session and its rate. |
 | POST `/sessions/:id/matches`, PATCH or DELETE `/matches/:id` | Send version alone to add a game. The legacy API still accepts a loser for older clients. Owner removal uses version and reason. Returns recalculated session. |
 | POST `/sessions/:id/cancel` | Send version to release an open station without a bill. Reject an active match, stale version or reopened session. |
@@ -173,7 +172,7 @@ The [initial schema](supabase/migrations/20261221223432_game_center.sql) and [ad
 | `stations`, `sessions` | Unique station name, kind, active and version. Multiple sessions per station with an activity, saved rate, actor, version and timestamps. A partial unique index prevents two open or reopened sessions. |
 | `session_sides`, `side_members` | Session and label identify each side. A customer can appear only once per session. Checkout enforces team size and payer membership. |
 | `matches` | Unique sequence per session. Session and loser reference one side. Removed rows keep their original play time and removal timestamp. |
-| `customers` | Required name, optional phone, version and creation time. Linked records prevent deletion. The optional archived_at timestamp controls active customer lists. |
+| `customers` | Name, optional phone and version. The delete trigger locks bills, deducts discounts and unreversed payments and rejects unpaid balances. Settled bills retain a `payer_deleted` marker, session membership links are removed and Cup player slots become anonymous. The legacy `archived_at` column is ignored. |
 | `cups`, `cup_registrations`, `cup_members` | A Cup has format, fee, version, capacity (2–256 players or teams), round number and optional champion. Older events must set capacity before starting. Many registrations each save a fee snapshot. A customer may appear only once per Cup. |
 | `bills` | Unique generated reference, gross charge, payer, version, timestamps and actor. Exactly one source, either a session side or a Cup entry. One valid bill per side or entry. The bill identifies the entry payer. |
 | `payments`, `payment_reversals`, `discounts` | Many positive amounts per bill. Each payment has a method and at most one full reversal. Corrections record reason, actor and time. |

@@ -1,5 +1,11 @@
 # Game Center QA report
 
+## Customer deletion
+
+- All 29 automated tests, lint, typecheck and production build passed. Isolated PostgreSQL tests covered reversed payments, a discount, a partial payment, two combined debts, employee denial, settlement, profile removal and retained bills and Cup membership slots.
+- Checkout, browser, QA and simulated recovery suites passed. Chrome verified that a 7,000 SLSH balance disabled deletion and that four paid receipts remained after removal. Two initial selectors matched hidden tournament history or expected a name without its bill reference. The corrected tests use the visible player label and receipt rows.
+- Verified the database migration and enabled trigger on Supabase. No live customer transaction, real password recovery email or second commercial site was used for testing.
+
 ## Next.js and Supabase migration
 
 - Next.js 16.5 production build passed. The App Router built nine workspace routes, password recovery and a dynamic Node API. The server trace excluded PGlite, SQL migrations, tests and local environment files.

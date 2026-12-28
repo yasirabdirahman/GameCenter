@@ -1,5 +1,7 @@
 # Game Center
 
+[Hagaha Soomaaliga • Ku rakib xarun cusub oo samee admin](HAGAHA_MACAAMIISHA.md)
+
 A Next.js App Router dashboard for one PS5 and pool center. Supabase PostgreSQL stores records and enforces row-level access. Supabase Auth manages the owner. Next.js Route Handlers check requests, validate employee sessions and run transactions against Supabase. See [the architecture and API contracts](ARCHITECTURE.md) and [release checklist](TASKS.md).
 
 ## Daily operations
@@ -13,7 +15,7 @@ A Next.js App Router dashboard for one PS5 and pool center. Supabase PostgreSQL 
 
 ## Deploy to Vercel
 
-Deploy the repository root with `app/`, `client/`, `server/`, `public/`, `next.config.mjs`, `package.json`, `package-lock.json` and `vercel.json`. Use the same Supabase project and credentials to retain business records, staff and prices. This framework change requires no database reset or new migration.
+Deploy the repository root with `app/`, `client/`, `server/`, `public/`, `next.config.mjs`, `package.json`, `package-lock.json` and `vercel.json`. Use the same Supabase project and credentials to retain business records, staff and prices. Apply any pending schema migrations before deploying the corresponding code. Never reset a live site to provision another center.
 
 1. Use a Vercel plan that permits commercial hosting for the business. In PowerShell at the repository root, sign in with `npx.cmd vercel@latest login`. Run [`npx.cmd vercel@latest link`](https://vercel.com/docs/cli/link), select the intended team, and create or select the Game Center project. Use `./` as the root. Keep Git integration disconnected for manual-only releases. Never overwrite a private local environment file if asked to pull settings.
 2. Select **Next.js** with Node.js 24.x. Clear old output directory and routing overrides. Use `npm run build` and the framework output default. London is configured in [vercel.json](vercel.json). Next.js serves both pages and `/api/*`.
@@ -73,7 +75,7 @@ This command uses an isolated, disk-backed test database at `.local/preview` and
 
 ## Customers with activity
 
-Owners can archive customers who have bills, sessions or Cup entries. This hides them from active lists and new selections while keeping balances and history. Use Customers → Archived → Restore customer to bring them back. Only unused customers can be permanently deleted.
+Owners can permanently delete customer profiles with zero outstanding balance. The database rejects deletion with the exact amount due if any non-void bill remains unpaid. Paid receipts and tournament results remain available under Deleted customer or Deleted player.
 
 ## Start with an empty local database
 
@@ -89,7 +91,7 @@ PGlite runs the PostgreSQL migration at first startup and saves the local databa
 The live project already has its migrations and restricted login. Skip these provisioning steps for the current site. For a new installation, update the desktop production fingerprint in `server/hosted.js` to the SHA-256 of the new project reference after verifying the destination.
 
 1. Create an empty Supabase project. Disable [Allow new users to sign up](https://supabase.com/docs/guides/auth/general-configuration) and leave email/password sign-in enabled. Set the authorized site URL to the deployed origin. Leave the `app` schema outside the [Data API](https://supabase.com/docs/guides/api/securing-your-api).
-2. For a fresh project, run [the initial schema](supabase/migrations/20261221223432_game_center.sql) followed by [the access policy and index migration](supabase/migrations/20261221224414_staging_access_checks.sql) and then [simple sessions](supabase/migrations/20261222134954_simple_sessions.sql) followed by [walk-ins and archiving](supabase/migrations/20261222143552_walk_in_and_archive.sql) and [center operations](supabase/migrations/20261223085239_center_operations.sql) and [employee email access](supabase/migrations/20261224121915_employee_email_access.sql) once as the database administrator. The first file depends on Supabase's existing `auth.users`, `anon` and `authenticated`. It creates the non-login role `game_api` and the private business tables. Skip migrations already recorded for the target project.
+2. For a fresh project, run [the initial schema](supabase/migrations/20261221223432_game_center.sql) followed by [the access policy and index migration](supabase/migrations/20261221224414_staging_access_checks.sql) and then [simple sessions](supabase/migrations/20261222134954_simple_sessions.sql) followed by [walk-ins and archiving](supabase/migrations/20261222143552_walk_in_and_archive.sql) and [center operations](supabase/migrations/20261223085239_center_operations.sql) and [employee email access](supabase/migrations/20261224121915_employee_email_access.sql) and [customer balance protection](supabase/migrations/20261228125312_debt_guarded_customer_delete.sql) once as the database administrator. The first file depends on Supabase's existing `auth.users`, `anon` and `authenticated`. It creates the non-login role `game_api` and the private business tables. Skip migrations already recorded for the target project.
 3. Create a separate PostgreSQL login with a unique generated password. In a trusted psql session as the administrator, use the following commands. The password prompt avoids putting a literal password in SQL history.
 
 ```sql

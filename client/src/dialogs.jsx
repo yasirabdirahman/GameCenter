@@ -18,8 +18,6 @@ const titles = {
   newCustomer: 'Add customer',
   editCustomer: 'Edit customer',
   deleteCustomer: 'Delete customer',
-  archiveCustomer: 'Archive customer',
-  restoreCustomer: 'Restore customer',
   station: 'Station details',
   reopen: 'Reopen session',
   cup: 'Create Cup',
@@ -70,7 +68,7 @@ function Method({ value = undefined, change = undefined }) {
     </label>
   )
 }
-function Pick({ value, change, ids = undefined, optional = false, original = [] }) {
+function Pick({ value, change, ids = undefined, optional = false }) {
   const { data } = useCenter()
   return (
     <select
@@ -81,11 +79,7 @@ function Pick({ value, change, ids = undefined, optional = false, original = [] 
     >
       <option value="">{optional ? 'Walk-in (no customer)' : 'Select customer'}</option>
       {data.customers
-        .filter(
-          (c) =>
-            (!c.archived_at || original.includes(c.id) || value === c.id) &&
-            (!ids || ids.includes(c.id)),
-        )
+        .filter((c) => !ids || ids.includes(c.id))
         .map((c) => (
           <option key={c.id} value={c.id}>
             {c.name} {c.phone ? '· ' + c.phone : ''}
@@ -194,12 +188,7 @@ function Checkout({ s }) {
                 <b>{cash(gross)}</b>
               </div>
               {single ? (
-                <Pick
-                  optional
-                  value={t.payer}
-                  original={s.members.map((m) => m.customer_id)}
-                  change={(payer) => update({ ...t, payer })}
-                />
+                <Pick optional value={t.payer} change={(payer) => update({ ...t, payer })} />
               ) : (
                 <Team count={s.activity === 'Pool 2v2' ? 2 : 1} team={t} set={update} />
               )}
@@ -476,18 +465,6 @@ function Editor({ kind, v }) {
         : ['/stations', body, 'Station added'],
       newCustomer: ['/customers', body, 'Customer registered'],
       editCustomer: ['/customers/' + id, { ...body, version }, 'Customer saved', 'PATCH'],
-      archiveCustomer: [
-        '/customers/' + id + '/archive',
-        { archived: true, version },
-        'Customer archived',
-        'PATCH',
-      ],
-      restoreCustomer: [
-        '/customers/' + id + '/archive',
-        { archived: false, version },
-        'Customer restored',
-        'PATCH',
-      ],
       deleteCustomer: ['/customers/' + id, { version }, 'Customer deleted', 'DELETE'],
       payment: ['/bills/' + id + '/payments', { ...body, version }, 'Payment recorded'],
       reverse: ['/payments/' + id + '/reverse', { ...body, version }, 'Payment reversed'],
@@ -642,15 +619,11 @@ function Editor({ kind, v }) {
         </>
       )}
       {['newCustomer', 'editCustomer'].includes(kind) && <Person v={v} />}
-      {kind === 'archiveCustomer' && (
-        <p>
-          Hide {v.name} from active customers and new bookings? Bills, payments and outstanding debt will
-          stay in the records. You can restore this customer later.
-        </p>
-      )}
-      {kind === 'restoreCustomer' && <p>Return {v.name} to active customers?</p>}
       {kind === 'deleteCustomer' && (
-        <p>Delete {v.name}? Customers linked to past activity cannot be deleted.</p>
+        <p>
+          Permanently delete {v.name}? Bills and payments will stay in reports as “Deleted customer”.
+          This cannot be undone.
+        </p>
       )}
       {kind === 'cup' && (
         <>
@@ -725,8 +698,6 @@ function Editor({ kind, v }) {
               result: 'Confirm result',
               start: 'Start session',
               cancel: 'Confirm cancellation',
-              archiveCustomer: 'Confirm archive',
-              restoreCustomer: 'Confirm restore',
               deleteCustomer: 'Confirm deletion',
               reverse: 'Confirm reversal',
               remove: 'Confirm removal',
@@ -742,9 +713,7 @@ function Lookup() {
   const { data: d, open } = useCenter()
   const [q, set] = useState('')
   const list = [
-    ...d.customers
-      .filter((c) => !c.archived_at)
-      .map((c) => ['customer', c, c.name + ' ' + (c.phone || '')]),
+    ...d.customers.map((c) => ['customer', c, c.name + ' ' + (c.phone || '')]),
     ...d.bills.map((b) => ['bill', b, '#GC-' + b.reference + ' · ' + b.customer]),
     ...d.sessions.filter((s) => s.state !== 'closed').map((s) => ['session', s, s.name]),
   ]
@@ -773,6 +742,7 @@ export function Dialog({ modal: { kind, v }, error }) {
     return () => element.close()
   }, [kind])
   const list = d.bills.filter((b) => b.payer_id === v.id)
+  const debt = list.reduce((n, b) => n + b.balance, 0)
   const title =
     kind === 'customer'
       ? v.name
@@ -827,7 +797,7 @@ export function Dialog({ modal: { kind, v }, error }) {
       content = (
         <>
           <p>{v.phone || 'No phone number'}</p>
-          <h3>Outstanding · {cash(list.reduce((n, b) => n + b.balance, 0))}</h3>
+          <h3>Outstanding · {cash(debt)}</h3>
           {list.some((b) => b.balance && !b.frozen) && (
             <button
               className="primary"
@@ -843,29 +813,19 @@ export function Dialog({ modal: { kind, v }, error }) {
             </button>
           )}
           <Bills list={list} />
-          {owner && !v.archived_at && (v.linked || list.length > 0) && (
-            <small>
-              This customer has activity. Archive them to hide their profile and keep the history.
-            </small>
+          {owner && debt > 0 && (
+            <p className="owed" role="status">
+              Cannot delete this customer. Outstanding balance: {cash(debt)}. Settle the balance first.
+            </p>
           )}
           {owner && (
             <div className="row">
               <button className="sub" onClick={() => open('editCustomer', v)}>
                 Edit customer
               </button>
-              {v.archived_at ? (
-                <button className="sub" onClick={() => open('restoreCustomer', v)}>
-                  Restore customer
-                </button>
-              ) : v.linked || list.length ? (
-                <button className="sub" onClick={() => open('archiveCustomer', v)}>
-                  Archive customer
-                </button>
-              ) : (
-                <button className="owed" onClick={() => open('deleteCustomer', v)}>
-                  Delete customer
-                </button>
-              )}
+              <button className="owed" disabled={debt > 0} onClick={() => open('deleteCustomer', v)}>
+                Delete customer
+              </button>
             </div>
           )}
         </>

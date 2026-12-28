@@ -1,7 +1,7 @@
 import { one, rows } from './db.js'
 import { day, gameCharge, price, sum } from './pricing.js'
 
-export const billSQL = `select b.*,coalesce(c.name,'Walk-in') as customer,coalesce(s.activity,'Pool Cup') activity,
+export const billSQL = `select b.*,case when b.payer_deleted then 'Deleted customer' else coalesce(c.name,'Walk-in') end as customer,coalesce(s.activity,'Pool Cup') activity,
   s.state='reopened' as frozen,
   coalesce((select sum(p.amount) from payments p left join payment_reversals r on r.payment_id=p.id
     where p.bill_id=b.id and r.payment_id is null),0)::int paid,
@@ -42,11 +42,7 @@ export const snapshotSQL = `
       (select json_agg(x order by name) from (select id,name,email,email is not null as ready from employee_logins) x) employees,
       (select json_agg(r order by created_at) from cup_results r) results,
       (select json_agg(st order by created_at,name) from stations st) stations,
-      (select json_agg(c order by name) from (
-          select cu.*, (exists(select from bills where payer_id=cu.id)
-            or exists(select from side_members where customer_id=cu.id)
-            or exists(select from cup_members where customer_id=cu.id)) linked
-          from customers cu) c) customers,
+      (select json_agg(c order by name) from customers c) customers,
       (select json_agg(t order by opened_at desc) from (
         select s.*,st.name from sessions s join stations st on st.id=s.station_id
         where s.cancelled_at is null) t) sessions,

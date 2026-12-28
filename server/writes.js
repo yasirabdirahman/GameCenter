@@ -49,7 +49,6 @@ const rules = {
   'PATCH /settings': [true, { name, version, prices: z.record(activity, amount) }],
   'POST /customers': [false, person],
   'PATCH /customers/:id': [true, { ...person, version }],
-  'PATCH /customers/:id/archive': [true, { version, archived: z.boolean() }],
   'DELETE /customers/:id': [true, { version }],
   'POST /sessions': [false, { stationId: id, activity, waitingId: id.optional() }],
   'POST /sessions/:id/cancel': [false, { version }],
@@ -143,7 +142,7 @@ async function checkout(c, u, s, b) {
       with created as (
         insert into bills(session_id,label,payer_id,gross,actor)
         select $1,'A',$2,$3,$4 where $2::uuid is null or exists(
-          select from customers where id=$2 and archived_at is null)
+          select from customers where id=$2)
         returning id,session_id,payer_id,actor
       ), member as (
         insert into side_members(session_id,label,customer_id) select session_id,'A',payer_id from created where payer_id is not null
@@ -173,11 +172,10 @@ async function checkout(c, u, s, b) {
     for (const member of side.members) {
       const inserted = await one(
         c,
-        'insert into side_members select $1,$2,id from customers where id=$3 and (archived_at is null or $4) returning customer_id',
+        'insert into side_members select $1,$2,id from customers where id=$3 returning customer_id',
         s.id,
         label,
         member,
-        info.members.some((m) => m.customer_id === member && m.label === label),
       )
       requireThat(inserted, 'This customer is no longer active.', 409)
     }
@@ -204,6 +202,7 @@ async function checkout(c, u, s, b) {
       bill = await one(
         c,
         `update bills set gross=case when $1::int>0 then $1 else gross end,payer_id=$2,
+        payer_deleted=payer_deleted and $2::uuid is null,
         voided_at=case when $1=0 then now() end,version=version+1 where id=$3 returning *`,
         gross,
         side.payer,
@@ -292,24 +291,6 @@ export async function write(c, u, route, key, input) {
       return payTogether(c, u, b)
     case 'POST /customers':
       return q('insert into customers(name,phone) values($1,$2) returning *', b.name, b.phone || null)
-    case 'PATCH /customers/:id/archive': {
-      const customer = check(await q('select * from customers where id=$1 for update', key), b.version)
-      const updated = await q(
-        'update customers set archived_at=case when $1 then now() else null end,version=version+1 where id=$2 returning *',
-        b.archived,
-        key,
-      )
-      await audit(
-        c,
-        u,
-        b.archived ? 'Customer archived' : 'Customer restored',
-        key,
-        customer,
-        updated,
-        'Customer list updated',
-      )
-      return updated
-    }
     case 'PATCH /customers/:id':
     case 'DELETE /customers/:id': {
       check(await q('select * from customers where id=$1 for update', key), b.version)
@@ -514,7 +495,7 @@ export async function write(c, u, route, key, input) {
       for (const member of z.array(id).parse(b.members))
         requireThat(
           await q(
-            'insert into cup_members select $1,$2,id from customers where id=$3 and archived_at is null returning customer_id',
+            'insert into cup_members(registration_id,cup_id,customer_id) select $1,$2,id from customers where id=$3 returning customer_id',
             entry.id,
             key,
             member,

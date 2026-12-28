@@ -50,41 +50,21 @@ export function Sessions() {
   )
 }
 export function Customers() {
-  const { data, open, owner } = useCenter()
-  const [tab, setTab] = useState('Active')
-  const archived = owner && tab === 'Archived'
+  const { data, open } = useCenter()
   const balances = new Map()
   for (const b of data.bills)
     if (b.payer_id) balances.set(b.payer_id, (balances.get(b.payer_id) || 0) + b.balance)
   const [query, set] = useState('')
-  const list = data.customers.filter(
-    (c) =>
-      !!c.archived_at === archived &&
-      (c.name + ' ' + (c.phone || '')).toLowerCase().includes(query.trim().toLowerCase()),
+  const list = data.customers.filter((c) =>
+    (c.name + ' ' + (c.phone || '')).toLowerCase().includes(query.trim().toLowerCase()),
   )
   return (
     <section className="card panel">
       <div className="sectionHead">
         <SearchBox value={query} onChange={set} placeholder="Search by name or phone" />
-        {owner && (
-          <Tabs
-            items={['Active', 'Archived']}
-            value={tab}
-            onChange={(v) => {
-              setTab(v)
-              set('')
-            }}
-          />
-        )}
       </div>
       {!list.length && (
-        <Empty>
-          {query
-            ? 'No matching customers.'
-            : archived
-              ? 'No archived customers.'
-              : 'Register your first customer.'}
-        </Empty>
+        <Empty>{query ? 'No matching customers.' : 'Register your first customer.'}</Empty>
       )}
       {list.map((c) => {
         const balance = balances.get(c.id) || 0
@@ -177,7 +157,11 @@ export function Cups() {
           return (
             <button className="listrow" key={e.id} onClick={() => open('bill', bill)}>
               <div className="grow">
-                <b>{e.members.map((id) => d.customers.find((x) => x.id === id)?.name).join(' & ')}</b>
+                <b>
+                  {e.members
+                    .map((id) => d.customers.find((x) => x.id === id)?.name || 'Deleted player')
+                    .join(' & ')}
+                </b>
                 <small>
                   {e.eliminated_round
                     ? 'Eliminated · Round ' + e.eliminated_round

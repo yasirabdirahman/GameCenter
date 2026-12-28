@@ -107,7 +107,9 @@ export function Tournament({ cup, entries }) {
   const names = new Map(
     entries.map((e) => [
       e.id,
-      e.members.map((id) => data.customers.find((x) => x.id === id)?.name).join(' & '),
+      e.members
+        .map((id) => data.customers.find((x) => x.id === id)?.name || 'Deleted player')
+        .join(' & '),
     ]),
   )
   const results = data.results.filter((r) => r.cup_id === cup.id)

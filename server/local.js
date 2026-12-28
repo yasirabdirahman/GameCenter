@@ -59,6 +59,19 @@ export async function localDatabase(path) {
     )
     await db.exec('begin;' + (await readFile(file, 'utf8')) + '\ncommit;')
   }
+  if (
+    !(
+      await db.query(
+        "select 1 from information_schema.columns where table_schema='app' and table_name='bills' and column_name='payer_deleted'",
+      )
+    ).rows.length
+  ) {
+    const file = new URL(
+      '../supabase/migrations/20261228125312_debt_guarded_customer_delete.sql',
+      import.meta.url,
+    )
+    await db.exec('begin;' + (await readFile(file, 'utf8')) + '\ncommit;')
+  }
   let pinKey = randomBytes(32).toString('hex')
   if (path) {
     const keyFile = join(path, 'gc-pin.key')

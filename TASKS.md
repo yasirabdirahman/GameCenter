@@ -159,7 +159,8 @@ Write the tests as each feature is built. Use invented customer data and a separ
 ## Walk-ins and customer history
 
 - [x] Support full, partial and deferred walk-in payment. Keep Cup entrants required.
-- [x] Add owner-only archive and restore. Keep unused customer deletion available.
+- [x] Replace archive and restore with owner-only customer deletion protected by an outstanding-balance check. Keep paid receipts and Cup results.
+- [x] Document independent Vercel and Supabase installations and initial owner setup in Somali.
 - [x] Batch hosted reads, return refreshed data with writes and compare query times.
 - [ ] Measure full workflow latency under representative load and unreliable network conditions.
 

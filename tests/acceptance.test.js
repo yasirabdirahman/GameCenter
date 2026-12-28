@@ -217,7 +217,8 @@ test('isolated PRD acceptance and permission checks', async (t) => {
       assert.equal(audit.reason, 'Wrong bill')
       assert.equal(audit.before_data.amount, 3000)
       assert.ok(Date.parse(audit.created_at))
-      await o('/customers/' + a, { version: 1 }, 409, 'DELETE')
+      const blocked = await o('/customers/' + a, { version: 1 }, 409, 'DELETE')
+      assert.match(blocked.error, /Outstanding balance: 3,000 SLSH/)
       await e('/matches/' + live.matches[0].id, { loser: 'B', version: live.version + 1 }, 409, 'PATCH')
     },
   )
@@ -277,51 +278,38 @@ test('isolated PRD acceptance and permission checks', async (t) => {
     assert.equal(data.matchCount, before.matchCount + 1)
     assert.equal(data.previous, undefined)
   })
-  await t.test(
-    'walk-in checkout, replay, owner corrections, balances and archived customer history',
-    async () => {
-      const old = await dashboard()
-      const customer = old.customers.find((x) => x.id === a)
-      assert.ok(customer.linked)
-      const arch = '/customers/' + a + '/archive'
-      const body = { version: customer.version, archived: true }
-      await e(arch, body, 403, 'PATCH')
-      const hidden = await o(arch, body, 200, 'PATCH')
-      assert.ok(hidden.archived_at)
-      assert.equal((await dashboard()).debt, old.debt)
-      const station = await o('/stations', { kind: 'PS5', name: 'Walk-in test' })
-      const session = await e('/sessions', { stationId: station.id, activity: 'PS5' })
-      const path = '/sessions/' + session.id
-      const game = await e(path + '/matches', { version: session.version })
-      await e(path + '/checkout', { version: game.version, payer: a, payments: [] }, 409)
-      const input = { version: game.version, payments: [{ method: 'Cash', amount: 1000 }] }
-      const key = crypto.randomUUID()
-      const receipt = await e(path + '/checkout', input, 200, 'POST', key)
-      assert.deepEqual(await e(path + '/checkout', input, 200, 'POST', key), receipt)
-      const billPath = '/bills/' + receipt.bills[0]
-      const bill = await e(billPath)
-      assert.deepEqual([bill.payer_id, bill.customer, bill.balance], [null, 'Walk-in', 2000])
-      const after = await dashboard()
-      assert.equal(after.customers.length, old.customers.length)
-      assert.equal(after.walkInDebt, 1)
-      assert.equal(after.debt, old.debt + 2000)
-      const reopened = await o(path + '/reopen', {
-        version: after.sessions.find((s) => s.id === session.id).version,
-        reason: 'Check walk-in',
-      })
-      await o(path + '/checkout', { version: reopened.version, payer: b, payments: [] }, 409)
-      await o(path + '/checkout', { version: reopened.version, payer: null, payments: [] })
-      const paid = await e(billPath + '/payments', {
-        version: (await e(billPath)).version,
-        method: 'ZAAD',
-        amount: 2000,
-      })
-      assert.equal(paid.balance, 0)
-      const restored = await o(arch, { version: hidden.version, archived: false }, 200, 'PATCH')
-      assert.equal(restored.archived_at, null)
-      assert.equal((await dashboard()).debt, old.debt)
-    },
-  )
+  await t.test('walk-in checkout, replay, owner corrections, and balances', async () => {
+    const old = await dashboard()
+    const station = await o('/stations', { kind: 'PS5', name: 'Walk-in test' })
+    const session = await e('/sessions', { stationId: station.id, activity: 'PS5' })
+    const path = '/sessions/' + session.id
+    const game = await e(path + '/matches', { version: session.version })
+    await e(path + '/checkout', { version: game.version, payer: crypto.randomUUID(), payments: [] }, 409)
+    const input = { version: game.version, payments: [{ method: 'Cash', amount: 1000 }] }
+    const key = crypto.randomUUID()
+    const receipt = await e(path + '/checkout', input, 200, 'POST', key)
+    assert.deepEqual(await e(path + '/checkout', input, 200, 'POST', key), receipt)
+    const billPath = '/bills/' + receipt.bills[0]
+    const bill = await e(billPath)
+    assert.deepEqual([bill.payer_id, bill.customer, bill.balance], [null, 'Walk-in', 2000])
+    const after = await dashboard()
+    assert.equal(after.customers.length, old.customers.length)
+    assert.equal(after.walkInDebt, 1)
+    assert.equal(after.debt, old.debt + 2000)
+    const reopened = await o(path + '/reopen', {
+      version: after.sessions.find((s) => s.id === session.id).version,
+      reason: 'Check walk-in',
+    })
+    await o(path + '/checkout', { version: reopened.version, payer: b, payments: [] }, 409)
+    await o(path + '/checkout', { version: reopened.version, payer: null, payments: [] })
+    const paid = await e(billPath + '/payments', {
+      version: (await e(billPath)).version,
+      method: 'ZAAD',
+      amount: 2000,
+    })
+    assert.equal(paid.balance, 0)
+    assert.equal((await dashboard()).debt, old.debt)
+  })
   await t.test('Email employee provisioning, permissions, reset, logout and removal', async () => {
     const email = 'cashier@example.test',
       password = crypto.randomUUID(),
@@ -433,6 +421,50 @@ test('isolated PRD acceptance and permission checks', async (t) => {
     assert.equal(final.champion_id, three)
     assert.equal((await dashboard()).results.filter((x) => x.cup_id === cup.id).length, 3)
     await o(round, { version: 4, winner: one, loser: three }, 409)
+  })
+  await t.test('delete only after session and Cup balances clear, retaining both receipts', async () => {
+    const payer = await e('/customers', { name: 'Delete after settlement' })
+    const remove = (call, status) =>
+      call('/customers/' + payer.id, { version: payer.version }, status, 'DELETE')
+    const station = await o('/stations', { kind: 'PS5', name: 'Deletion test' })
+    const session = await e('/sessions', { stationId: station.id, activity: 'PS5' })
+    const path = '/sessions/' + session.id
+    const game = await e(path + '/matches', { version: session.version })
+    const receipt = await e(path + '/checkout', { version: game.version, payer: payer.id, payments: [] })
+    const cup = await o('/cups', { name: 'Keep results', format: '1v1', fee: 10000 })
+    const entry = await o('/cups/' + cup.id + '/registrations', {
+      payer: payer.id,
+      members: [payer.id],
+      version: cup.version,
+    })
+    const bill = '/bills/' + entry.id
+    const discounted = await o(bill + '/discounts', {
+      version: entry.version,
+      amount: 1000,
+      reason: 'Promo',
+    })
+    await e(bill + '/payments', { version: discounted.version, amount: 8000, method: 'Cash' })
+    assert.match((await remove(o, 409)).error, /4,000 SLSH/)
+    const items = (await dashboard()).bills
+      .filter((b) => b.payer_id === payer.id)
+      .map(({ id, version, balance }) => ({ id, version, balance }))
+    assert.equal(items.length, 2)
+    await e('/settle', { method: 'Cash', items })
+    await remove(e, 403)
+    const before = await dashboard()
+    await remove(o, 200)
+    const after = await dashboard()
+    assert.equal(
+      after.customers.some((c) => c.id === payer.id),
+      false,
+    )
+    assert.equal(after.debt, before.debt)
+    assert.deepEqual(after.entries.find((r) => r.cup_id === cup.id).members, [null])
+    for (const id of [entry.id, receipt.bills[0]]) {
+      const saved = await e('/bills/' + id)
+      assert.deepEqual([saved.customer, saved.payer_id, saved.balance], ['Deleted customer', null, 0])
+      assert.equal(saved.paid, before.bills.find((b) => b.id === id).paid)
+    }
   })
   await t.test('role downgrade prevents replay of previously authorized owner response', async () => {
     const key = crypto.randomUUID(),
