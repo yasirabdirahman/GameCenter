@@ -33,6 +33,7 @@ function serve(handler) {
 test('Vercel uses the native Next.js Node route for every supported method', () => {
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
   assert.equal(config.framework, 'nextjs')
+  assert.equal(config.outputDirectory, '.next')
   assert.equal(config.rewrites, undefined)
   assert.equal(endpoints.runtime, 'nodejs')
   for (const method of ['GET', 'POST', 'PATCH', 'DELETE'])
