@@ -1,7 +1,11 @@
+export function gameCharge(session, position) {
+  return session.activity === 'PS5' && position % 4 === 0 ? 0 : session.rate
+}
+
 export function price(session, matches) {
   const totals = { A: 0, B: 0 }
   const scores = matches.map((m, i) => {
-    const amount = session.activity === 'PS5' && (i + 1) % 4 === 0 ? 0 : session.rate
+    const amount = gameCharge(session, i + 1)
     totals[session.single_bill ? 'A' : m.loser] += amount
     return { ...m, amount }
   })

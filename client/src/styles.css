@@ -829,16 +829,53 @@ td .pool span {
   margin-top: 12px;
   color: #14203a;
 }
-details {
-  padding: 15px 0;
+.correction {
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.correction summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  list-style: none;
   cursor: pointer;
 }
-pre {
-  white-space: pre-wrap;
-  word-break: break-word;
-  background: var(--soft);
-  padding: 10px;
+.correction summary::-webkit-details-marker {
+  display: none;
+}
+.correction summary small {
+  display: block;
+  margin-top: 5px;
+}
+.correction time {
   font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+}
+.correction summary svg {
+  color: var(--blue);
+  flex-shrink: 0;
+}
+.correction[open] summary svg {
+  transform: rotate(90deg);
+}
+.correction dl {
+  background: var(--soft);
+  padding: 16px;
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 16px;
+  margin: 0 0 16px;
+}
+.correction dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.correction dd {
+  margin: 5px 0 0;
+  font-weight: 600;
 }
 label {
   display: flex;
@@ -950,7 +987,7 @@ dialog::backdrop {
   padding: 36px;
   box-shadow: 0 12px 60px #0c3c8810;
 }
-.sign h1 {
+.sign h1:not(.logo) {
   font-size: 25px;
   margin-top: 12px;
 }

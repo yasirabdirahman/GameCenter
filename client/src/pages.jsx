@@ -265,6 +265,66 @@ export function Settings() {
     </>
   )
 }
+/** @param {{ entry: import('./models').Report['audit'][number] }} props */
+function Correction({ entry }) {
+  const { action, before_data: before, after_data: after } = entry
+  const removed = action === 'Match removed'
+  const context = [
+    entry.activity,
+    entry.station,
+    entry.game_number ? 'Game ' + entry.game_number : null,
+    entry.reference ? '#GC-' + entry.reference : null,
+    before?.name,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const facts = [
+    [removed ? 'Removed by' : 'Updated by', entry.operator_name || 'Staff member'],
+    ['Reason', entry.reason],
+  ]
+  if (before?.played_at) facts.push(['Played', date(before.played_at)])
+  if (removed && entry.games_before) {
+    facts.push(['Session games', entry.games_before + ' → ' + (entry.games_before - 1)])
+    if (entry.charge_reduction != null) facts.push(['Charge reduction', cash(entry.charge_reduction)])
+  }
+  if (action === 'Result corrected' && before?.loser && after?.loser)
+    facts.push(['Losing side', before.loser + ' → ' + after.loser])
+  if (action === 'Payment reversed' && before?.amount != null)
+    facts.push(['Reversed', [cash(before.amount), before.method].filter(Boolean).join(' · ')])
+  if (action === 'Discount applied' && after?.amount != null)
+    facts.push(['Discount', cash(after.amount)])
+  if (action === 'Bill corrected' && before?.gross != null && after?.gross != null)
+    facts.push([
+      'Bill amount',
+      cash(before.gross) + ' → ' + (after.voided_at ? 'Voided' : cash(after.gross)),
+    ])
+  if (action === 'Expense corrected' && before?.amount != null && after?.amount != null)
+    facts.push(
+      ['Original expense', before.description + ' · ' + cash(before.amount)],
+      ['Corrected expense', after.description + ' · ' + cash(after.amount)],
+    )
+  return (
+    <details className="correction">
+      <summary>
+        <span className="grow">
+          <b>{action}</b>
+          {context && <small>{context}</small>}
+        </span>
+        <time dateTime={entry.created_at}>{date(entry.created_at)}</time>
+        <ChevronRight size={17} aria-hidden="true" />
+      </summary>
+      <dl>
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  )
+}
+
 export function Reports() {
   const { data, open } = useCenter()
   const [from, F] = useState(data.today),
@@ -352,15 +412,7 @@ export function Reports() {
           <section className="panel card">
             <h2>Correction history</h2>
             {r.audit.map((x) => (
-              <details key={x.id}>
-                <summary>
-                  {date(x.created_at)} · {x.action} · {x.reason}
-                </summary>
-                <small>Operator {x.actor}</small>
-                <pre>
-                  {JSON.stringify({ original: x.before_data, correction: x.after_data }, null, 2)}
-                </pre>
-              </details>
+              <Correction key={x.id} entry={x} />
             ))}
             {!r.audit.length && <Empty>No corrections in this period.</Empty>}
           </section>

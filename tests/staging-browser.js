@@ -26,7 +26,8 @@ try {
     await p.goto(base)
     const heading = (name) =>
       p.getByRole('heading', { name, exact: true }).first().waitFor({ timeout: 20000 })
-    await heading('Staff sign in')
+    const signIn = p.getByRole('button', { name: 'Sign in', exact: true })
+    await signIn.waitFor()
     const creds = role === 'owner' ? accounts.owner : employeeLogin
     await p.getByLabel('Email').fill(creds.email)
     await p.getByLabel('Password').fill(creds.password)
@@ -50,9 +51,9 @@ try {
     }
     await p.locator('.profile').click()
     await p.getByRole('button', { name: 'Sign out', exact: true }).click()
-    await heading('Staff sign in')
+    await signIn.waitFor()
     await p.reload()
-    await heading('Staff sign in')
+    await signIn.waitFor()
     assert.deepEqual(errors, [])
     await p.close()
     console.log(port, role, 'login, dashboard, reload, navigation, logout and reload passed')
@@ -65,7 +66,7 @@ try {
       await employee.waitFor({ state: 'detached', timeout: 20000 })
       await ownerPage.locator('.profile').click()
       await ownerPage.getByRole('button', { name: 'Sign out', exact: true }).click()
-      await ownerPage.getByRole('heading', { name: 'Staff sign in' }).waitFor()
+      await ownerPage.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
       console.log('Owner login, reload, temporary employee account creation, deletion and logout passed')
     }
   } finally {

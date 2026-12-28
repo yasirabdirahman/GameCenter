@@ -4,7 +4,7 @@ A Next.js App Router dashboard for one PS5 and pool center. Supabase PostgreSQL 
 
 ## Daily operations
 
-- Admins and employees use email and password on **Staff sign in**. Both roles share the dashboard. The API limits management and financial reports to the owner.
+- Admins and employees sign in with email and password. Both roles share the dashboard. The API limits management and financial reports to the owner.
 - **Employees** is admin-only. Choose **Add employee**, enter the name, unique email and a password of at least 12 characters. Share credentials privately. Use **Set login** once for any existing employee who previously used a PIN. **Reset password** changes credentials and revokes the previous session. Removing access preserves transaction history.
 - **Forgot password?** sends the admin a recovery link through Supabase. Employees ask their admin to reset their password. Offline PGlite mode cannot send mail.
 - **Waiting List** has separate Pool and PS5 queues. Add a name. Choose **Start** and confirm an available station to remove that entry automatically, or use the bin to remove it without starting a session.

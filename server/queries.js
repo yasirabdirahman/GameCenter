@@ -1,5 +1,5 @@
 import { one, rows } from './db.js'
-import { day, price, sum } from './pricing.js'
+import { day, gameCharge, price, sum } from './pricing.js'
 
 export const billSQL = `select b.*,coalesce(c.name,'Walk-in') as customer,coalesce(s.activity,'Pool Cup') activity,
   s.state='reopened' as frozen,
@@ -120,9 +120,32 @@ export async function report(c, { from, to }) {
       `select count(*)::int n from matches where removed_at is null and ${range('played_at')}`,
     )
   )[0].n
-  const audit = await period(
-    `select * from audit_log where ${range('created_at')} order by created_at desc`,
-  )
+  // Reconstruct the visible game number and count just before each removal.
+  // Later additions and earlier removals must not change historical reports.
+  const audit = await period(`
+    select a.*, operator.name as operator_name, st.name as station, s.activity, s.rate,
+      history.game_number, history.games_before, b.reference
+    from audit_log a
+    left join staff operator on operator.id=a.actor
+    left join matches m on a.action in ('Match removed','Result corrected') and m.id=a.record_id
+    left join payments p on a.action='Payment reversed' and p.id=a.record_id
+    left join bills b on b.id=case when a.action in ('Bill corrected','Discount applied')
+      then a.record_id else p.bill_id end
+    left join sessions s on s.id=case when a.action in ('Session cancelled','Session reopened','Session reclosed')
+      then a.record_id else coalesce(m.session_id,b.session_id) end
+    left join stations st on st.id=s.station_id
+    left join lateral (
+      select (count(*) filter (where g.seq<=m.seq))::int game_number, count(*)::int games_before
+      from matches g where g.session_id=m.session_id and g.played_at<=a.created_at
+        and (g.removed_at is null or g.removed_at>=a.created_at)
+    ) history on m.id is not null
+    where ${range('a.created_at')} order by a.created_at desc, a.id`)
+  for (const entry of audit) {
+    if (entry.action === 'Match removed' && entry.games_before && entry.rate) {
+      // Repricing shifts every later game down a slot, so the last slot's charge disappears.
+      entry.charge_reduction = gameCharge(entry, entry.games_before)
+    }
+  }
   const collected = sum(payments, (p) => Number(p.amount))
   return {
     from,

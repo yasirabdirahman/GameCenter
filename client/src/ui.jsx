@@ -32,9 +32,10 @@ export const initials = (s) =>
     .map((w) => w[0])
     .join('')
     .toUpperCase()
-export function Logo({ name }) {
+export function Logo({ name, heading = false }) {
+  const Tag = heading ? 'h1' : 'div'
   return (
-    <div className="logo">
+    <Tag className="logo">
       <img src="/mark.svg" alt="" />
       <span title={name}>
         {name === 'Game Center' ? (
@@ -45,7 +46,7 @@ export function Logo({ name }) {
           name
         )}
       </span>
-    </div>
+    </Tag>
   )
 }
 export function Empty({ children }) {

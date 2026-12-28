@@ -81,7 +81,7 @@ try {
     if (width < 500) await page.getByRole('button', { name: 'Open menu' }).click()
     await page.locator('.profile').click()
     await page.getByRole('button', { name: 'Sign out' }).click()
-    await page.getByText('Staff sign in').waitFor()
+    await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
     console.log(role, width, 'passed')
     await page.close()
   }

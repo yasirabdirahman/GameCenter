@@ -75,7 +75,31 @@ try {
       await click('Add game')
       await dlg.getByText('Matches (' + (i + 1) + ')').waitFor()
     }
-    if (!index) await dlg.getByText('Free', { exact: true }).waitFor()
+    if (!index) {
+      await dlg.getByText('Free', { exact: true }).waitFor()
+      await dlg.getByRole('button', { name: 'Remove match' }).first().click()
+      await fill('Reason', 'Duplicate game')
+      await click('Confirm removal')
+      await dlg.waitFor({ state: 'hidden' })
+      await go('/reports')
+      const history = page.locator('.correction').filter({ hasText: 'Match removed' })
+      await history.locator('summary').click()
+      const text = await history.innerText()
+      for (const item of ['PS5', 'Station 0', 'Game 1', 'Test Owner', 'Duplicate game', '4 → 3'])
+        assert.ok(text.includes(item), item)
+      assert.equal(await history.getByText('0 SLSH', { exact: true }).count(), 1)
+      assert.doesNotMatch(text, /[{}]|[a-f0-9]{8}-[a-f0-9]{4}-|session_id|removed_at/)
+      assert.equal(
+        await page.locator('.summary .card').filter({ hasText: 'Matches' }).locator('h2').innerText(),
+        '3',
+      )
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+      await go('/')
+      await page.locator('.station').first().click()
+      await click('Add game')
+      await dlg.getByText('Matches (4)').waitFor()
+      console.log('Removed game report, free-game repricing and mobile layout passed')
+    }
     await dlg.locator('.primary').last().click()
     const picks = dlg.getByLabel('Select customer')
     assert.equal(await picks.count(), 1)
@@ -128,6 +152,9 @@ try {
   await page.keyboard.press('Escape')
   await go('/reports')
   await page.getByText('After expenses').waitFor()
+  const removal = page.locator('.correction').filter({ hasText: 'Match removed' })
+  await removal.locator('summary').click()
+  await removal.getByText('4 → 3', { exact: true }).waitFor()
   assert.ok((await page.locator('.summary').textContent()).includes('25,000 SLSH'))
   console.log('Cup registration, partial payment and owner totals passed')
   await go('/cups')
@@ -222,7 +249,7 @@ try {
   await click('Delete account')
   await dlg.waitFor({ state: 'hidden' })
   await cashier.reload()
-  await cashier.getByText('Staff sign in').waitFor()
+  await cashier.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
   console.log('Queues, start from waiting, employee email login, reset, reload and deletion passed')
 } catch (e) {
   const page = browser.contexts()[0]?.pages()[0]

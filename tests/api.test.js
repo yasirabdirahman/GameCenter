@@ -165,6 +165,17 @@ test('staff workflow on a fresh database', async (t) => {
     await match('A')
     s = await o('DELETE', '/matches/' + s.matches[4].id, { version: s.version, reason: 'Wrong result' })
     assert.deepEqual(s.totals, { A: 6000, B: 3000 })
+    const { today, matchCount } = await view()
+    const report = await o('GET', '/reports?from=' + today + '&to=' + today)
+    assert.equal(matchCount, 4)
+    assert.equal(report.matches, 4)
+    const removed = report.audit.find((x) => x.action === 'Match removed')
+    assert.equal(removed.operator_name, 'owner')
+    assert.equal(removed.station, 'PS5 01')
+    assert.equal(removed.activity, 'PS5')
+    assert.equal(removed.game_number, 5)
+    assert.equal(removed.games_before, 5)
+    assert.equal(removed.charge_reduction, 3000)
   })
   await t.test(
     'partial checkout rollback, split payments, retry, debt collection and correction',

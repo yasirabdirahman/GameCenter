@@ -313,15 +313,17 @@ export default function Workspace({ children }) {
             }
           }}
         >
-          <Logo name={brand} />
-          <h1>{reset ? 'Set a new password' : forgot ? 'Forgot password?' : 'Staff sign in'}</h1>
-          <p>
-            {forgot
-              ? 'Enter the admin email. Employees can ask their admin to reset access.'
-              : reset
-                ? 'Use at least 12 characters.'
-                : 'Admins and employees use the same sign-in form.'}
-          </p>
+          <Logo name={brand} heading={!forgot && !reset} />
+          {(forgot || reset) && (
+            <>
+              <h1>{reset ? 'Set a new password' : 'Forgot password?'}</h1>
+              <p>
+                {reset
+                  ? 'Use at least 12 characters.'
+                  : 'Enter the admin email. Employees can ask their admin to reset access.'}
+              </p>
+            </>
+          )}
           {!reset && (
             <label>
               Email
