@@ -1,5 +1,9 @@
 # Game Center QA report
 
+## Rental extensions, doubles and play history
+
+31 automated tests, lint, typecheck, production build and browser suites passed. A browser audio analyser detected the alert signal at simulated expiry. A physical speaker and suspended mobile browser were not tested. Isolated tests verified an early extension, a late extension, stale requests, retry, combined checkout, zero rental matches, PS5 doubles including the fourth match, and active and unpaid report entries. No live booking was created.
+
 ## PS5 one-hour rental
 
 All 30 automated checks passed. The API test verified the 18,000 SLSH default, owner permissions, a rate change during a rental, rejection of Pool and match operations, charge limits, repeat checkout, unchanged match count and separate collections. Chrome verified the saved setting, countdown after navigation, simulated expiry and walk-in checkout. The clock was advanced in an isolated browser. No live rental was charged.

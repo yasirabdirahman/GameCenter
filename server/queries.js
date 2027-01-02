@@ -2,7 +2,7 @@ import { one, rows } from './db.js'
 import { day, gameCharge, price, sum } from './pricing.js'
 
 export const billSQL = `select b.*,case when b.payer_deleted then 'Deleted customer' else coalesce(c.name,'Walk-in') end as customer,coalesce(s.activity,'Pool Cup') activity,
-  s.state='reopened' as frozen,
+  s.state='reopened' as frozen, s.rental_hours,
   coalesce((select sum(p.amount) from payments p left join payment_reversals r on r.payment_id=p.id
     where p.bill_id=b.id and r.payment_id is null),0)::int paid,
   coalesce((select sum(d.amount) from discounts d where d.bill_id=b.id),0)::int discount
@@ -111,11 +111,37 @@ export async function report(c, { from, to }) {
   const bills = (await rows(c, billSQL + ' where b.voided_at is null')).map(balance)
   const expenses = await period(`select * from expenses e where ${range('e.incurred_at')}
     and not exists(select 1 from expenses x where x.replaces_id=e.id) order by created_at desc`)
-  const matches = (
-    await period(
-      `select count(*)::int n from matches where removed_at is null and ${range('played_at')}`,
-    )
-  )[0].n
+  // Keep the original session order when the date filter cuts through a free-game cycle.
+  const plays = await period(`
+    select * from (
+      select s.id session_id, null::uuid registration_id, st.name station, s.activity, s.state,
+        m.played_at, 'match' kind, s.rate,
+        (select count(*)::int from matches g where g.session_id=s.id and g.removed_at is null and g.seq<=m.seq) position
+      from matches m join sessions s on s.id=m.session_id join stations st on st.id=s.station_id
+      where m.removed_at is null and s.cancelled_at is null and s.activity<>'PS5 1 hour' and ${range('m.played_at')}
+      union all
+      select s.id,null,st.name,s.activity,s.state,h.started,'hour',s.rate,h.n::int
+      from sessions s join stations st on st.id=s.station_id
+      cross join lateral unnest(array_prepend(s.opened_at,s.extra_hours)) with ordinality h(started,n)
+      where s.activity='PS5 1 hour' and s.cancelled_at is null and ${range('h.started')}
+      union all
+      select null,r.id,c.name,'Pool Cup','closed',r.created_at,'entry',r.fee,0
+      from cup_registrations r join cups c on c.id=r.cup_id where ${range('r.created_at')}
+      union all
+      select null,null,c.name,'Pool Cup','closed',r.created_at,'round',0,r.round_no
+      from cup_results r join cups c on c.id=r.cup_id where r.loser_id is not null and ${range('r.created_at')}
+    ) events order by played_at desc, position desc`)
+  const balances = new Map()
+  for (const bill of bills) {
+    const id = bill.session_id || bill.registration_id
+    balances.set(id, (balances.get(id) || 0) + bill.balance)
+  }
+  for (const p of plays) {
+    p.amount = p.kind === 'match' ? gameCharge(p, p.position) : p.rate
+    const id = p.session_id || p.registration_id
+    p.status = !id ? 'Played' : p.state !== 'closed' ? 'Active' : balances.get(id) ? 'Due' : 'Paid'
+  }
+  const matches = plays.filter((p) => p.kind === 'match').length
   // Reconstruct the visible game number and count just before each removal.
   // Later additions and earlier removals must not change historical reports.
   const audit = await period(`
@@ -147,6 +173,7 @@ export async function report(c, { from, to }) {
     from,
     to,
     matches,
+    plays,
     expenses,
     audit,
     collected,

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { ArrowRight, Plus, Trash2, X, CheckCircle2 } from 'lucide-react'
 import { useCenter, Empty, SearchBox, Bills, Status, date, cash, GameIcon, Duration } from './ui'
-import { PS5_HOUR, rentalEnd } from '../../shared/rental'
+import { PS5_HOUR, PS5_DOUBLES, rentalEnd, activityLabel } from '../../shared/rental'
 import { Settlement } from './operations'
 import { api } from './api'
 
@@ -253,18 +253,32 @@ function Live({ session }) {
       <>
         <div className="stack inset">
           <div className="row">
-            <h3>PS5 · 1 hour</h3>
-            <b>{cash(s.rate)}</b>
+            <h3>{activityLabel(s)}</h3>
+            <b>{cash(s.totals.A)}</b>
           </div>
           <h2>
-            <Duration start={s.opened_at} countdown />
+            <Duration session={s} />
           </h2>
-          <span>Ends at {date(rentalEnd(s.opened_at))}</span>
-          <small>Fixed price for one hour. Use checkout to finish. No automatic extension.</small>
+          <span>Ends at {date(rentalEnd(s))}</span>
+          <small>
+            {s.rental_hours} × {cash(s.rate)} · One bill
+          </small>
+          {s.state === 'open' && (
+            <button
+              className="sub"
+              aria-label="Add hour"
+              disabled={busy}
+              onClick={() =>
+                submit('/sessions/' + s.id + '/add-hour', { version: s.version }, 'Hour added')
+              }
+            >
+              <Plus size={16} /> Add hour · +{cash(s.rate)}
+            </button>
+          )}
         </div>
         {locked && <p>Owner correction in progress.</p>}
         <button className="primary" disabled={busy || locked} onClick={() => open('checkout', s)}>
-          Checkout · {cash(s.rate)} <ArrowRight />
+          Checkout · {cash(s.totals.A)} <ArrowRight />
         </button>
         {owner && s.state === 'open' && (
           <button className="sub owed" disabled={busy} onClick={() => open('cancel', s)}>
@@ -369,7 +383,7 @@ function BillDetail({ bill }) {
         <div>
           <h3>{b.customer}</h3>
           <small>
-            {b.activity} · {date(b.created_at)}
+            {activityLabel(b)} · {date(b.created_at)}
           </small>
         </div>
         <Status bill={b} />
@@ -565,7 +579,7 @@ function Editor({ kind, v }) {
       {kind === 'cancel' && (
         <p>
           {v.activity === PS5_HOUR
-            ? 'Cancel this one-hour rental without charging ' + cash(v.rate) + '?'
+            ? 'Cancel this rental without charging ' + cash(v.totals.A) + '?'
             : 'Release ' + v.name + ' without creating a bill? No games have been recorded.'}
         </p>
       )}
@@ -590,9 +604,16 @@ function Editor({ kind, v }) {
             ))}
           </div>
           {game === 'PS5' && (
-            <div className="game-options" role="group" aria-label="PS5 pricing">
+            <div className="game-options ps5-options" role="group" aria-label="PS5 pricing">
               <button type="button" aria-pressed={ps5 === 'PS5'} onClick={() => setPs5('PS5')}>
-                Per game
+                1v1
+              </button>
+              <button
+                type="button"
+                aria-pressed={ps5 === PS5_DOUBLES}
+                onClick={() => setPs5(PS5_DOUBLES)}
+              >
+                2v2
               </button>
               <button type="button" aria-pressed={ps5 === PS5_HOUR} onClick={() => setPs5(PS5_HOUR)}>
                 1 hour

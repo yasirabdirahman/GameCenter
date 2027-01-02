@@ -224,6 +224,7 @@ try {
   await page.getByText('No one waiting for PS5.').waitFor()
   await go('/settings')
   const hourPrice = page.getByLabel('PS5 1 hour · SLSH')
+  assert.equal(await page.getByLabel('PS5 2v2 · SLSH').inputValue(), '5000')
   assert.equal(await hourPrice.inputValue(), '18000')
   await hourPrice.fill('21000')
   await click('Save changes')
@@ -238,17 +239,56 @@ try {
   await go('/sessions')
   const rental = page.locator('.station').first()
   await rental.getByText(/\d\d:\d\d:\d\d left/).waitFor()
+  // Sample the actual Web Audio output on the alert gain node before it reaches the speakers.
+  await page.evaluate(() => {
+    const connect = GainNode.prototype.connect
+    GainNode.prototype.connect = function (target, ...args) {
+      if (target === this.context.destination) {
+        const meter = this.context.createAnalyser()
+        connect.call(this, meter)
+        const sample = new Float32Array(meter.fftSize)
+        const timer = setInterval(() => {
+          meter.getFloatTimeDomainData(sample)
+          if (sample.some((v) => Math.abs(v) > 0.01)) {
+            document.body.dataset.alertSound = 'detected'
+            clearInterval(timer)
+          }
+        }, 25)
+      }
+      return connect.call(this, target, ...args)
+    }
+  })
   await rental.click()
   await page.clock.setFixedTime(new Date(Date.now() + 3601000))
   await dlg.getByText('Time’s up').waitFor()
-  await click('Checkout · 21,000 SLSH')
+  await page.locator('body[data-alert-sound="detected"]').waitFor({ state: 'attached' })
+  await click('Add hour')
+  await dlg.getByText('PS5 2 hours', { exact: true }).waitFor()
+  await dlg.getByText(/\d\d:\d\d:\d\d left/).waitFor()
+  await click('Checkout · 42,000 SLSH')
   await click('+ Add payment')
   await dlg.getByText('Confirm checkout', { exact: false }).click()
   await click('Done')
   await page.clock.setFixedTime(new Date())
   await go('/bills')
-  await page.getByText('PS5 1 hour', { exact: true }).first().waitFor({ state: 'attached' })
-  console.log('PS5 rental rate, countdown, expiry, reload and walk-in checkout passed')
+  await page.getByText('PS5 2 hours', { exact: true }).first().waitFor({ state: 'attached' })
+  await go('/')
+  await page.locator('.station').first().click()
+  await click('2v2')
+  await dlg.getByText('5,000 SLSH per game').waitFor()
+  await click('Start session')
+  await click('Add game')
+  await click('Checkout · 5,000 SLSH')
+  await dlg.getByText('Confirm checkout', { exact: false }).click()
+  await click('Done')
+  await go('/reports')
+  await page.getByText('Play history').waitFor()
+  await page.getByText(/PS5 · Rental hours \([12]\)/).click()
+  const doubles = page.locator('.play-group').filter({ hasText: 'PS5 2v2' })
+  await doubles.locator('summary').click()
+  await doubles.getByText('Due', { exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+  console.log('Rental sound, extension, combined bill, PS5 doubles and daily activity passed')
   await go('/employees')
   await click('Add employee')
   await fill('Employee name', 'Desk')

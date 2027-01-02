@@ -76,6 +76,19 @@ export async function localDatabase(path) {
     const file = new URL('../supabase/migrations/20270102093850_ps5_hourly_rental.sql', import.meta.url)
     await db.exec('begin;' + (await readFile(file, 'utf8')) + '\ncommit;')
   }
+  if (
+    !(
+      await db.query(
+        "select 1 from information_schema.columns where table_schema='app' and table_name='sessions' and column_name='rental_hours'",
+      )
+    ).rows.length
+  ) {
+    const file = new URL(
+      '../supabase/migrations/20270102113435_ps5_extensions_and_doubles.sql',
+      import.meta.url,
+    )
+    await db.exec('begin;' + (await readFile(file, 'utf8')) + '\ncommit;')
+  }
   let pinKey = randomBytes(32).toString('hex')
   if (path) {
     const keyFile = join(path, 'gc-pin.key')

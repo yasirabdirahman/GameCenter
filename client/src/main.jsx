@@ -25,6 +25,7 @@ import {
 import { initialize, api, login, requestReset, resetPassword, logout } from './api'
 import { Center, Logo, Avatar, date, initials } from './ui'
 import { Dialog } from './dialogs'
+import { RentalAlerts } from './RentalAlerts'
 /** @type {Record<string, [string, import('lucide-react').LucideIcon, string?, string?, boolean?]>} */
 const pages = {
   '/': ['Dashboard', LayoutDashboard, 'New session', 'start'],
@@ -514,6 +515,7 @@ export default function Workspace({ children }) {
                 {error}
               </div>
             )}
+            <RentalAlerts />
             {children}
           </div>
         </main>

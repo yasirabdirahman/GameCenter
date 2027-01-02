@@ -15,7 +15,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react'
 import Link from 'next/link'
-import { PS5_HOUR, rentalEnd } from '../../shared/rental'
+import { PS5_HOUR, rentalEnd, activityLabel } from '../../shared/rental'
 
 export const Center = createContext(null)
 export const useCenter = () => useContext(Center)
@@ -141,7 +141,7 @@ export function Bills({ list, recent = false }) {
               <td>
                 <span className="inline">
                   <GameIcon game={b.activity} />
-                  {b.activity}
+                  {activityLabel(b)}
                 </span>
               </td>
               <td>
@@ -161,11 +161,12 @@ export function Bills({ list, recent = false }) {
     </div>
   )
 }
-export function Duration({ start, countdown = false }) {
+export function Duration({ session }) {
+  const countdown = session.activity === PS5_HOUR
   const [now, set] = useState(Date.now)
   const seconds = countdown
-    ? Math.min(3600, Math.max(0, Math.ceil((rentalEnd(start) - now) / 1000)))
-    : Math.max(0, Math.floor((now - new Date(start).getTime()) / 1000))
+    ? Math.max(0, Math.ceil((rentalEnd(session) - now) / 1000))
+    : Math.max(0, Math.floor((now - new Date(session.opened_at).getTime()) / 1000))
   const expired = countdown && seconds === 0
   useEffect(() => {
     if (expired) return
@@ -213,15 +214,21 @@ export function Stations() {
                 <div className="row">
                   <GameIcon game={st.kind} />
                   <span className={'tag dot ' + (session ? 'green' : 'gray')}>
-                    {!st.active ? 'Inactive' : rental ? '1 hour' : session ? 'Active' : 'Available'}
+                    {!st.active
+                      ? 'Inactive'
+                      : rental
+                        ? activityLabel(session).slice(4)
+                        : session
+                          ? 'Active'
+                          : 'Available'}
                   </span>
                 </div>
                 <h3>{st.name}</h3>
                 {session ? (
                   <div className="row details">
-                    <Duration start={session.opened_at} countdown={rental} />
+                    <Duration session={session} />
                     {rental ? (
-                      <span>{cash(session.rate)}</span>
+                      <span>{cash(session.totals.A)}</span>
                     ) : (
                       <span>
                         {session.matches.length} {session.matches.length === 1 ? 'match' : 'matches'}

@@ -3,6 +3,15 @@ export interface Report {
   collected: number
   after: number
   matches: number
+  plays: {
+    activity: string
+    station: string
+    played_at: string
+    kind: 'hour' | 'match' | 'entry' | 'round'
+    position: number
+    amount: number
+    status: string
+  }[]
   debt: number
   byMethod: Record<string, number>
   byActivity: Record<string, number>

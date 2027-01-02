@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PS5_HOUR } from '../../shared/rental'
+import { PS5_HOUR, activityLabel } from '../../shared/rental'
 import { Trophy, Trash2, Plus } from 'lucide-react'
 import { useCenter, Empty, Avatar, GameIcon, date, cash } from './ui'
 
@@ -253,7 +253,7 @@ export function Settlement({ bills }) {
             <span className="grow">
               {b.customer} · #GC-{b.reference}
               <small>
-                {b.activity}
+                {activityLabel(b)}
                 {b.session_id && b.activity !== PS5_HOUR
                   ? ' · ' + counts.get(b.session_id) + ' games'
                   : ''}

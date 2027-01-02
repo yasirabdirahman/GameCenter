@@ -1529,6 +1529,27 @@ dialog::backdrop {
 .sign .logo > span {
   max-width: min(235px, 55vw);
 }
+.play-group {
+  border-top: 1px solid #e2e8f0;
+  margin-top: 12px;
+}
+.play-group summary {
+  padding: 14px 0 4px;
+  cursor: pointer;
+}
+.play-group summary span {
+  float: right;
+  font-weight: 650;
+  color: var(--blue);
+}
+.play-group summary::after {
+  content: '';
+  display: block;
+  clear: both;
+}
+.game-options.ps5-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .game-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

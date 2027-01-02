@@ -1,5 +1,5 @@
 import { Tournament } from './operations'
-import { PS5_HOUR } from '../../shared/rental'
+import { PS5_HOUR, PS5_DOUBLES, activityLabel } from '../../shared/rental'
 import { useState, useEffect } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Plus, ChevronRight, Pencil, RotateCcw } from 'lucide-react'
@@ -32,7 +32,7 @@ export function Sessions() {
             <div className="grow">
               <b>{s.name}</b>
               <small>
-                {s.activity} · {date(s.closed_at)}
+                {activityLabel(s)} · {date(s.closed_at)}
               </small>
             </div>
             <div>
@@ -210,7 +210,7 @@ export function Settings() {
           <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <div className="fields">
-          {['PS5', PS5_HOUR, 'Pool 1v1', 'Pool 2v2'].map((k) => (
+          {['PS5', PS5_DOUBLES, PS5_HOUR, 'Pool 1v1', 'Pool 2v2'].map((k) => (
             <label key={k}>
               {k === 'PS5' ? 'PS5 per game' : k} · SLSH
               <input
@@ -311,6 +311,56 @@ function Correction({ entry }) {
   )
 }
 
+function PlayHistory({ plays }) {
+  const groups = Object.groupBy(plays, (p) => {
+    if (p.kind === 'hour') return 'PS5 · Rental hours'
+    if (p.kind === 'round') return 'Cup matches'
+    if (p.kind === 'entry') return 'Cup entries'
+    return p.activity + ' · Matches'
+  })
+  return (
+    <section className="card panel">
+      <h2>Play history</h2>
+      <small>
+        By play time, including active and unpaid sessions. Prices before discounts. Payment status is
+        for the whole bill.
+      </small>
+      {!plays.length && <Empty>No activity in this period.</Empty>}
+      {Object.entries(groups).map(([label, events]) => (
+        <details key={label} className="play-group">
+          <summary>
+            <b>
+              {label} ({events.length})
+            </b>
+            <span>{cash(events.reduce((total, p) => total + p.amount, 0))}</span>
+          </summary>
+          {events.map((p, i) => (
+            <div className="listrow" key={i}>
+              <div className="grow">
+                <b>{p.station}</b>
+                <small>
+                  {date(p.played_at)} ·{' '}
+                  {p.kind === 'entry'
+                    ? 'Entry'
+                    : { hour: 'Hour', match: 'Match', round: 'Round' }[p.kind] + ' #' + p.position}
+                </small>
+              </div>
+              <div>
+                {p.amount
+                  ? cash(p.amount)
+                  : p.kind === 'match' && p.activity === 'PS5'
+                    ? 'Free'
+                    : 'Included'}
+                <small>{p.status}</small>
+              </div>
+            </div>
+          ))}
+        </details>
+      ))}
+    </section>
+  )
+}
+
 export function Reports() {
   const { data, open } = useCenter()
   const [from, F] = useState(data.today),
@@ -365,6 +415,7 @@ export function Reports() {
               </div>
             ))}
           </div>
+          <PlayHistory plays={r.plays} />
           <div className="fields">
             {Object.entries({
               'Collections by method': r.byMethod,

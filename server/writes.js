@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { one, requireThat } from './db.js'
 import { billInfo, sessionInfo } from './queries.js'
 import { sum } from './pricing.js'
-import { PS5_HOUR } from '../shared/rental.js'
+import { PS5_HOUR, PS5_DOUBLES } from '../shared/rental.js'
 
 const id = z.uuid(),
   name = z.string().trim().min(1).max(80),
@@ -12,11 +12,12 @@ const id = z.uuid(),
 const amount = z.int().min(1).max(1_000_000_000),
   version = z.int().positive(),
   loser = z.enum(['A', 'B'])
-const activity = z.enum(['PS5', PS5_HOUR, 'Pool 1v1', 'Pool 2v2'])
+const activity = z.enum(['PS5', PS5_HOUR, PS5_DOUBLES, 'Pool 1v1', 'Pool 2v2'])
 // Older clients may save the original three rates without touching the rental price.
 const prices = z.strictObject({
   PS5: amount,
   [PS5_HOUR]: amount.optional(),
+  [PS5_DOUBLES]: amount.optional(),
   'Pool 1v1': amount,
   'Pool 2v2': amount,
 })
@@ -60,6 +61,7 @@ const rules = {
   'DELETE /customers/:id': [true, { version }],
   'POST /sessions': [false, { stationId: id, activity, waitingId: id.optional() }],
   'POST /sessions/:id/cancel': [false, { version }],
+  'POST /sessions/:id/add-hour': [false, { version }],
   'POST /sessions/:id/matches': [false, { version, loser: loser.optional() }],
   'PATCH /matches/:id': [false, { version, loser }],
   'DELETE /matches/:id': [true, { version, reason }],
@@ -360,6 +362,25 @@ export async function write(c, u, route, key, input) {
       requireThat(s, 'This price is unavailable. Refresh and try again.', 409)
       return s
     }
+    case 'POST /sessions/:id/add-hour': {
+      const s = check(await q('select * from sessions where id=$1 for update', key), b.version)
+      requireThat(
+        s.activity === PS5_HOUR && s.state === 'open',
+        'Only an active PS5 rental can be extended.',
+        409,
+      )
+      requireThat(
+        (s.rental_hours + 1) * s.rate <= 2147483647,
+        'Check out this rental before adding more time.',
+        409,
+      )
+      return q(
+        `update sessions set version=version+1, extra_hours=array_append(extra_hours,
+          greatest(coalesce(extra_hours[cardinality(extra_hours)],opened_at)+interval '1 hour',clock_timestamp()))
+          where id=$1 returning *`,
+        key,
+      )
+    }
     case 'POST /sessions/:id/cancel': {
       const s = check(await q('select * from sessions where id=$1 for update', key), b.version)
       requireThat(s.activity !== PS5_HOUR || owner, 'Only the owner can cancel a rental.', 403)
@@ -381,7 +402,7 @@ export async function write(c, u, route, key, input) {
           key,
           s,
           cancelled,
-          s.activity === PS5_HOUR ? 'One-hour rental cancelled' : 'No matches recorded',
+          s.activity === PS5_HOUR ? 'PS5 rental cancelled' : 'No matches recorded',
         )
       return cancelled
     }
@@ -410,7 +431,7 @@ export async function write(c, u, route, key, input) {
       requireThat(s.state !== 'closed', 'Session is closed.', 409)
       requireThat(owner || s.state !== 'reopened', 'Only the owner may edit a reopened session.', 403)
       if (route.endsWith('/checkout')) return checkout(c, u, s, b)
-      requireThat(s.activity !== PS5_HOUR, 'A one-hour rental does not use matches.', 409)
+      requireThat(s.activity !== PS5_HOUR, 'Rentals count hours only.', 409)
       if (edit) {
         const old = check(await q('select * from matches where id=$1 and removed_at is null', key))
         const updated = b.loser

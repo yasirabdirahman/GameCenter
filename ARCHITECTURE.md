@@ -112,7 +112,8 @@ All paths below start with `/api`. Send JSON with `Authorization: Bearer <token>
 | POST `/cups/:id/round` | Owner sends version to start a full Cup. Subsequent calls include winner and loser registration IDs in the active round. Last unpaired entry advances. Final stores champion_id. |
 | GET `/me`, GET `/dashboard` | Active profile or screen data containing settings, prices, stations, sessions with matches and totals, customers, bill summaries and today’s count and collections. Both roles receive queues. Owners additionally receive employee names and PIN readiness, Cups, results, entries, debt and yesterday’s total. |
 | POST `/stations`, PATCH `/stations/:id` | Create with name and kind. Edit with name, active and version. Use deactivation for history. |
-| PATCH `/settings` | Name, version and prices keyed by PS5, PS5 1 hour, Pool 1v1 and Pool 2v2. Older clients may omit the hourly rate. |
+| PATCH `/settings` | Name, version and prices keyed by PS5, PS5 2v2, PS5 1 hour, Pool 1v1 and Pool 2v2. Older clients may omit the doubles and hourly rates. |
+| POST `/sessions/:id/add-hour` | Send version. Only an open PS5 rental can be extended. Lock the session, append the next start time to extra_hours and advance the version. The generated rental_hours column counts the original hour plus all extensions. |
 | POST `/customers`, PATCH or DELETE `/customers/:id` | Create with name and optional phone. Owner updates and deletes require version. DELETE returns 409 with the outstanding amount if the customer owes money. |
 | POST `/sessions` | Send stationId and activity. Returns the opened session and its rate. |
 | POST `/sessions/:id/matches`, PATCH or DELETE `/matches/:id` | Send version alone to add a game. The legacy API still accepts a loser for older clients. Owner removal uses version and reason. Returns recalculated session. |
@@ -134,7 +135,8 @@ Store whole Somaliland shillings (SLSH). Copy the rate when opening a session an
 | Activity | Default | Calculation |
 | --- | ---: | --- |
 | PS5 | 3,000 | Charge the session except on match 4, 8, 12 and so on. Count all valid matches in this session in order. Reset for a new session. |
-| PS5 1 hour | 18,000 | One fixed rate per booking. The countdown ends 60 minutes after opened_at. Staff close the rental with one bill. Match writes are rejected and the timer never adds fees. |
+| PS5 2v2 | 5,000 | Charge every match once. |
+| PS5 1 hour | 18,000 | Each hour costs the original rate. Add time from the later of the previous deadline or server time. One checkout covers all hours. Rentals reject match writes. |
 | Pool 1v1 | 3,000 | Charge every game. |
 | Pool 2v2 | 4,000 | Charge the table once per game. |
 | Pool Cup | Owner sets fee | Charge one registration fee to the entrant or designated team member. |
@@ -197,6 +199,7 @@ Use `Africa/Mogadishu` for today and all selected dates. Convert local midnight 
 | Billed | Valid bill totals after discounts, grouped by original creation date. A later discount changes that bill's original period. |
 | Net collections | Add payments on posting date. Subtract reversals on reversal date using the original method and activity. Include later debt payments and Cup fees. |
 | Matches | Count valid matches by play time, including free games and active sessions. |
+| Play history | Group valid matches, booked hours, Cup entries and played Cup rounds by local date and activity. Show gross prices and current bill status. Omit cancellations and byes. Rental hours are separate from match counts. |
 | Expenses and collections after expenses | Sum effective expenses by incurred date. Subtract that amount from net collections. |
 | Current outstanding debt | Show all valid unpaid balances separately, regardless of the selected dates. |
 

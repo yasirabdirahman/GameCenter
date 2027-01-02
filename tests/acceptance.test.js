@@ -492,24 +492,72 @@ test('isolated PRD acceptance and permission checks', async (t) => {
     assert.equal(active.totals.A, 18000)
     assert.equal(active.matches.length, 0)
     await e(path + '/checkout', { version, payments: [{ method: 'Cash', amount: 18001 }] }, 400)
-    const body = { version, payments: [{ method: 'Cash', amount: 18000 }] }
+    const extendKey = crypto.randomUUID()
+    const extension = await e(path + '/add-hour', { version }, 200, 'POST', extendKey)
+    assert.deepEqual(await e(path + '/add-hour', { version }, 200, 'POST', extendKey), extension)
+    await o(path + '/add-hour', { version }, 409)
+    await e(path + '/checkout', { version, payments: [] }, 409)
+    assert.equal(extension.rental_hours, 2)
+    assert.equal(Date.parse(extension.extra_hours[0]) - Date.parse(rental.opened_at), 3600000)
+    const extended = (await dashboard()).sessions.find((s) => s.id === rental.id)
+    assert.equal(extended.totals.A, 36000)
+    assert.equal(extended.matches.length, 0)
+    const body = { version: extension.version, payments: [{ method: 'Cash', amount: 36000 }] }
     const key = crypto.randomUUID()
     const receipt = await e(path + '/checkout', body, 200, 'POST', key)
     assert.deepEqual(await e(path + '/checkout', body, 200, 'POST', key), receipt)
     const bill = await e('/bills/' + receipt.bills[0])
     assert.deepEqual(
       [bill.activity, bill.total, bill.balance, bill.payer_id],
-      [activity, 18000, 0, null],
+      [activity, 36000, 0, null],
     )
     const after = await dashboard()
     assert.equal(after.matchCount, before.matchCount)
-    assert.equal(after.collected, before.collected + 18000)
-    const report = await o('/reports?from=' + after.today + '&to=' + after.today)
-    assert.equal(report.byActivity[activity], 18000)
+    assert.equal(after.collected, before.collected + 36000)
+    assert.equal(after.bills.length, before.bills.length + 1)
+    const report = await o('/reports?from=' + after.today + '&to=' + day(extension.extra_hours[0]))
+    assert.equal(report.byActivity[activity], 36000)
+    assert.deepEqual(
+      report.plays.filter((x) => x.session_id === rental.id).map((x) => [x.kind, x.amount, x.status]),
+      [
+        ['hour', 18000, 'Paid'],
+        ['hour', 18000, 'Paid'],
+      ],
+    )
+    await e(path + '/add-hour', { version: extension.version + 1 }, 409)
     const second = await e('/sessions', start)
     assert.equal(second.rate, 22000)
-    await o('/sessions/' + second.id + '/cancel', { version: second.version })
+    await db.tx((c) =>
+      one(
+        c,
+        "update app.sessions set opened_at=now()-interval '90 minutes' where id=$1 returning id",
+        second.id,
+      ),
+    )
+    const late = await o('/sessions/' + second.id + '/add-hour', { version: second.version })
+    assert.ok(Math.abs(Date.parse(late.extra_hours[0]) - Date.now()) < 30000)
+    await o('/sessions/' + second.id + '/cancel', { version: late.version })
     assert.equal((await dashboard()).bills.length, after.bills.length)
+  })
+  await t.test('PS5 doubles charges all matches and reports active and unpaid games', async () => {
+    const ps = await o('/stations', { kind: 'PS5', name: 'Doubles' })
+    const activity = 'PS5 2v2'
+    const s = await e('/sessions', { activity, stationId: ps.id })
+    const path = '/sessions/' + s.id
+    assert.equal(s.rate, 5000)
+    await e(path + '/add-hour', { version: s.version }, 409)
+    let version = s.version
+    for (let i = 1; i <= 4; i++) {
+      const game = await e(path + '/matches', { version })
+      assert.equal(game.totals.A + game.totals.B, i * 5000)
+      version = game.version
+    }
+    const today = (await dashboard()).today
+    const events = async () =>
+      (await o('/reports?from=' + today + '&to=' + today)).plays.filter((x) => x.session_id === s.id)
+    assert.equal((await events()).filter((x) => x.status === 'Active').length, 4)
+    await e(path + '/checkout', { version, payments: [] })
+    assert.equal((await events()).filter((x) => x.amount === 5000 && x.status === 'Due').length, 4)
   })
   await t.test('role downgrade prevents replay of previously authorized owner response', async () => {
     const key = crypto.randomUUID(),

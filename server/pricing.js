@@ -5,7 +5,8 @@ export function gameCharge(session, position) {
 }
 
 export function price(session, matches) {
-  if (session.activity === PS5_HOUR) return { matches: [], totals: { A: session.rate, B: 0 } }
+  if (session.activity === PS5_HOUR)
+    return { matches: [], totals: { A: session.rate * (session.rental_hours ?? 1), B: 0 } }
   const totals = { A: 0, B: 0 }
   const scores = matches.map((m, i) => {
     const amount = gameCharge(session, i + 1)
