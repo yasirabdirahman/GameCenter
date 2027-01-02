@@ -72,6 +72,10 @@ export async function localDatabase(path) {
     )
     await db.exec('begin;' + (await readFile(file, 'utf8')) + '\ncommit;')
   }
+  if (!(await db.query("select 1 from app.prices where activity='PS5 1 hour'")).rows.length) {
+    const file = new URL('../supabase/migrations/20270102093850_ps5_hourly_rental.sql', import.meta.url)
+    await db.exec('begin;' + (await readFile(file, 'utf8')) + '\ncommit;')
+  }
   let pinKey = randomBytes(32).toString('hex')
   if (path) {
     const keyFile = join(path, 'gc-pin.key')

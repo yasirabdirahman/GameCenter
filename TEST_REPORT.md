@@ -1,5 +1,9 @@
 # Game Center QA report
 
+## PS5 one-hour rental
+
+All 30 automated checks passed. The API test verified the 18,000 SLSH default, owner permissions, a rate change during a rental, rejection of Pool and match operations, charge limits, repeat checkout, unchanged match count and separate collections. Chrome verified the saved setting, countdown after navigation, simulated expiry and walk-in checkout. The clock was advanced in an isolated browser. No live rental was charged.
+
 ## Customer deletion
 
 - All 29 automated tests, lint, typecheck and production build passed. Isolated PostgreSQL tests covered reversed payments, a discount, a partial payment, two combined debts, employee denial, settlement, profile removal and retained bills and Cup membership slots.

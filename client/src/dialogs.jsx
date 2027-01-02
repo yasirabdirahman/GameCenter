@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { ArrowRight, Plus, Trash2, X, CheckCircle2 } from 'lucide-react'
-import { useCenter, Empty, SearchBox, Bills, Status, date, cash, GameIcon } from './ui'
+import { useCenter, Empty, SearchBox, Bills, Status, date, cash, GameIcon, Duration } from './ui'
+import { PS5_HOUR, rentalEnd } from '../../shared/rental'
 import { Settlement } from './operations'
 import { api } from './api'
 
@@ -247,6 +248,31 @@ function Live({ session }) {
   const s = data.sessions.find((x) => x.id === session.id)
   if (!s || s.state === 'closed') return <Empty>This session has already closed.</Empty>
   const locked = !owner && s.state === 'reopened'
+  if (s.activity === PS5_HOUR)
+    return (
+      <>
+        <div className="stack inset">
+          <div className="row">
+            <h3>PS5 · 1 hour</h3>
+            <b>{cash(s.rate)}</b>
+          </div>
+          <h2>
+            <Duration start={s.opened_at} countdown />
+          </h2>
+          <span>Ends at {date(rentalEnd(s.opened_at))}</span>
+          <small>Fixed price for one hour. Use checkout to finish. No automatic extension.</small>
+        </div>
+        {locked && <p>Owner correction in progress.</p>}
+        <button className="primary" disabled={busy || locked} onClick={() => open('checkout', s)}>
+          Checkout · {cash(s.rate)} <ArrowRight />
+        </button>
+        {owner && s.state === 'open' && (
+          <button className="sub owed" disabled={busy} onClick={() => open('cancel', s)}>
+            Cancel rental
+          </button>
+        )}
+      </>
+    )
   return (
     <>
       <div className="row">
@@ -429,8 +455,9 @@ function Editor({ kind, v }) {
   )
   const [game, setGame] = useState(v.kind || available[0]?.kind || 'PS5')
   const [pool, setPool] = useState('Pool 1v1')
+  const [ps5, setPs5] = useState('PS5')
   const options = available.filter((x) => x.kind === game)
-  const activity = game === 'PS5' ? 'PS5' : pool
+  const activity = game === 'PS5' ? ps5 : pool
   const [station, choose] = useState(v.id || options[0]?.id)
   const [format, setFormat] = useState(v.format || '1v1')
   const [team, setTeam] = useState({ members: [], payer: '' })
@@ -536,7 +563,11 @@ function Editor({ kind, v }) {
         </p>
       )}
       {kind === 'cancel' && (
-        <p>Release {v.name} without creating a bill? No games have been recorded.</p>
+        <p>
+          {v.activity === PS5_HOUR
+            ? 'Cancel this one-hour rental without charging ' + cash(v.rate) + '?'
+            : 'Release ' + v.name + ' without creating a bill? No games have been recorded.'}
+        </p>
       )}
       {kind === 'start' && (
         <>
@@ -558,6 +589,16 @@ function Editor({ kind, v }) {
               </button>
             ))}
           </div>
+          {game === 'PS5' && (
+            <div className="game-options" role="group" aria-label="PS5 pricing">
+              <button type="button" aria-pressed={ps5 === 'PS5'} onClick={() => setPs5('PS5')}>
+                Per game
+              </button>
+              <button type="button" aria-pressed={ps5 === PS5_HOUR} onClick={() => setPs5(PS5_HOUR)}>
+                1 hour
+              </button>
+            </div>
+          )}
           {game === 'Pool' && (
             <div className="game-options" role="group" aria-label="Pool format">
               {['Pool 1v1', 'Pool 2v2'].map((k) => (
@@ -569,7 +610,9 @@ function Editor({ kind, v }) {
           )}
           <div className="row">
             <b>{game === 'Pool' ? 'Pool table' : 'PS5 station'}</b>
-            <small>{cash(d.prices[activity])} per game</small>
+            <small>
+              {cash(d.prices[activity])} {activity === PS5_HOUR ? 'for 1 hour' : 'per game'}
+            </small>
           </div>
           {!options.length ? (
             <Empty>

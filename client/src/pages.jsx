@@ -1,4 +1,5 @@
 import { Tournament } from './operations'
+import { PS5_HOUR } from '../../shared/rental'
 import { useState, useEffect } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Plus, ChevronRight, Pencil, RotateCcw } from 'lucide-react'
@@ -35,7 +36,8 @@ export function Sessions() {
               </small>
             </div>
             <div>
-              {s.matches.length} matches<small>{cash(s.totals.A + s.totals.B)}</small>
+              {s.activity !== PS5_HOUR && s.matches.length + ' matches'}
+              <small>{cash(s.totals.A + s.totals.B)}</small>
             </div>
             {owner && (
               <button className="sub" onClick={() => open('reopen', s)}>
@@ -208,14 +210,14 @@ export function Settings() {
           <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <div className="fields">
-          {Object.entries(prices).map(([k, v]) => (
+          {['PS5', PS5_HOUR, 'Pool 1v1', 'Pool 2v2'].map((k) => (
             <label key={k}>
-              {k} · SLSH
+              {k === 'PS5' ? 'PS5 per game' : k} · SLSH
               <input
                 type="number"
                 min="1"
                 required
-                value={v}
+                value={prices[k]}
                 onChange={(e) => set({ ...prices, [k]: Number(e.target.value) })}
               />
             </label>

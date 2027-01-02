@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { one, requireThat } from './db.js'
 import { billInfo, sessionInfo } from './queries.js'
 import { sum } from './pricing.js'
+import { PS5_HOUR } from '../shared/rental.js'
 
 const id = z.uuid(),
   name = z.string().trim().min(1).max(80),
@@ -11,7 +12,14 @@ const id = z.uuid(),
 const amount = z.int().min(1).max(1_000_000_000),
   version = z.int().positive(),
   loser = z.enum(['A', 'B'])
-const activity = z.enum(['PS5', 'Pool 1v1', 'Pool 2v2'])
+const activity = z.enum(['PS5', PS5_HOUR, 'Pool 1v1', 'Pool 2v2'])
+// Older clients may save the original three rates without touching the rental price.
+const prices = z.strictObject({
+  PS5: amount,
+  [PS5_HOUR]: amount.optional(),
+  'Pool 1v1': amount,
+  'Pool 2v2': amount,
+})
 const obj = z.strictObject
 const person = {
   name,
@@ -46,7 +54,7 @@ const rules = {
   'POST /cups/:id/round': [true, { version, winner: id.optional(), loser: id.optional() }],
   'POST /stations': [true, { name, kind: z.enum(['PS5', 'Pool']) }],
   'PATCH /stations/:id': [true, { name, active: z.boolean(), version }],
-  'PATCH /settings': [true, { name, version, prices: z.record(activity, amount) }],
+  'PATCH /settings': [true, { name, version, prices }],
   'POST /customers': [false, person],
   'PATCH /customers/:id': [true, { ...person, version }],
   'DELETE /customers/:id': [true, { version }],
@@ -127,7 +135,8 @@ async function checkout(c, u, s, b) {
   } else
     requireThat(!s.single_bill && b.A && b.B && !b.payments && b.payer === undefined, 'Select a payer.')
   const info = await sessionInfo(c, s)
-  requireThat(info.matches.length, 'Record a match before checkout.')
+  if (s.activity === PS5_HOUR) requireThat(s.single_bill, 'A rental uses one bill.')
+  else requireThat(info.matches.length, 'Record a match before checkout.')
   requireThat(
     s.single_bill || !b.A.members.some((m) => b.B.members.includes(m)),
     'A player cannot play on both sides.',
@@ -348,10 +357,12 @@ export async function write(c, u, route, key, input) {
         b.activity,
         u.id,
       )
+      requireThat(s, 'This price is unavailable. Refresh and try again.', 409)
       return s
     }
     case 'POST /sessions/:id/cancel': {
       const s = check(await q('select * from sessions where id=$1 for update', key), b.version)
+      requireThat(s.activity !== PS5_HOUR || owner, 'Only the owner can cancel a rental.', 403)
       requireThat(
         s.state === 'open' &&
           !(await q('select 1 from matches where session_id=$1 and removed_at is null limit 1', key)),
@@ -362,7 +373,16 @@ export async function write(c, u, route, key, input) {
         "update sessions set state='closed',cancelled_at=now(),closed_at=now(),version=version+1 where id=$1 returning *",
         key,
       )
-      if (owner) await audit(c, u, 'Session cancelled', key, s, cancelled, 'No matches recorded')
+      if (owner)
+        await audit(
+          c,
+          u,
+          'Session cancelled',
+          key,
+          s,
+          cancelled,
+          s.activity === PS5_HOUR ? 'One-hour rental cancelled' : 'No matches recorded',
+        )
       return cancelled
     }
     case 'POST /sessions/:id/reopen': {
@@ -390,6 +410,7 @@ export async function write(c, u, route, key, input) {
       requireThat(s.state !== 'closed', 'Session is closed.', 409)
       requireThat(owner || s.state !== 'reopened', 'Only the owner may edit a reopened session.', 403)
       if (route.endsWith('/checkout')) return checkout(c, u, s, b)
+      requireThat(s.activity !== PS5_HOUR, 'A one-hour rental does not use matches.', 409)
       if (edit) {
         const old = check(await q('select * from matches where id=$1 and removed_at is null', key))
         const updated = b.loser

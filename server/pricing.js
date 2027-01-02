@@ -1,8 +1,11 @@
+import { PS5_HOUR } from '../shared/rental.js'
+
 export function gameCharge(session, position) {
   return session.activity === 'PS5' && position % 4 === 0 ? 0 : session.rate
 }
 
 export function price(session, matches) {
+  if (session.activity === PS5_HOUR) return { matches: [], totals: { A: session.rate, B: 0 } }
   const totals = { A: 0, B: 0 }
   const scores = matches.map((m, i) => {
     const amount = gameCharge(session, i + 1)

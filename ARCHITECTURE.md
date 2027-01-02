@@ -112,11 +112,11 @@ All paths below start with `/api`. Send JSON with `Authorization: Bearer <token>
 | POST `/cups/:id/round` | Owner sends version to start a full Cup. Subsequent calls include winner and loser registration IDs in the active round. Last unpaired entry advances. Final stores champion_id. |
 | GET `/me`, GET `/dashboard` | Active profile or screen data containing settings, prices, stations, sessions with matches and totals, customers, bill summaries and today’s count and collections. Both roles receive queues. Owners additionally receive employee names and PIN readiness, Cups, results, entries, debt and yesterday’s total. |
 | POST `/stations`, PATCH `/stations/:id` | Create with name and kind. Edit with name, active and version. Use deactivation for history. |
-| PATCH `/settings` | Name, version and prices keyed by PS5, Pool 1v1 and Pool 2v2. |
+| PATCH `/settings` | Name, version and prices keyed by PS5, PS5 1 hour, Pool 1v1 and Pool 2v2. Older clients may omit the hourly rate. |
 | POST `/customers`, PATCH or DELETE `/customers/:id` | Create with name and optional phone. Owner updates and deletes require version. DELETE returns 409 with the outstanding amount if the customer owes money. |
 | POST `/sessions` | Send stationId and activity. Returns the opened session and its rate. |
 | POST `/sessions/:id/matches`, PATCH or DELETE `/matches/:id` | Send version alone to add a game. The legacy API still accepts a loser for older clients. Owner removal uses version and reason. Returns recalculated session. |
-| POST `/sessions/:id/cancel` | Send version to release an open station without a bill. Reject an active match, stale version or reopened session. |
+| POST `/sessions/:id/cancel` | Send version to release an open station without a bill. Reject an active match, stale version or reopened session. Only owners can cancel an hourly rental. |
 | POST `/sessions/:id/checkout` | Send version, optional payer UUID or null, and payments for a single bill. Older split sessions can still submit A and B objects. Each has members (customer IDs), payer (one member ID) and payments (array of amount and method objects, empty for no payment). Returns session id and an array of bill IDs. |
 | POST `/sessions/:id/reopen` | Owner sends version and reason. Reopening pauses collections on existing bills. |
 | GET `/bills/:id` | Bill details with paid, discount, total, balance, payments, reversals and discount history. |
@@ -134,6 +134,7 @@ Store whole Somaliland shillings (SLSH). Copy the rate when opening a session an
 | Activity | Default | Calculation |
 | --- | ---: | --- |
 | PS5 | 3,000 | Charge the session except on match 4, 8, 12 and so on. Count all valid matches in this session in order. Reset for a new session. |
+| PS5 1 hour | 18,000 | One fixed rate per booking. The countdown ends 60 minutes after opened_at. Staff close the rental with one bill. Match writes are rejected and the timer never adds fees. |
 | Pool 1v1 | 3,000 | Charge every game. |
 | Pool 2v2 | 4,000 | Charge the table once per game. |
 | Pool Cup | Owner sets fee | Charge one registration fee to the entrant or designated team member. |

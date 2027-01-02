@@ -1,5 +1,7 @@
 # Game Center implementation checklist
 
+- [x] Add a fixed one-hour PS5 rental with owner pricing, persistent start time, countdown and separate collections reporting.
+
 **Live database.** The Vercel function is ready for manual deployment with the five production settings from the existing Supabase project. Keep the current account IDs, database, certificate and server credential key. Use isolated local tests only. Previous staging entries below describe historical tests.
 
 | Check | Verified result | Remaining verification |

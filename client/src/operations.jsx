@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PS5_HOUR } from '../../shared/rental'
 import { Trophy, Trash2, Plus } from 'lucide-react'
 import { useCenter, Empty, Avatar, GameIcon, date, cash } from './ui'
 
@@ -253,7 +254,9 @@ export function Settlement({ bills }) {
               {b.customer} · #GC-{b.reference}
               <small>
                 {b.activity}
-                {b.session_id ? ' · ' + counts.get(b.session_id) + ' games' : ''}
+                {b.session_id && b.activity !== PS5_HOUR
+                  ? ' · ' + counts.get(b.session_id) + ' games'
+                  : ''}
               </small>
             </span>
             <b>{cash(b.balance)}</b>

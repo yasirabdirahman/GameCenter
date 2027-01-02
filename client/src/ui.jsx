@@ -15,6 +15,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react'
 import Link from 'next/link'
+import { PS5_HOUR, rentalEnd } from '../../shared/rental'
 
 export const Center = createContext(null)
 export const useCenter = () => useContext(Center)
@@ -160,19 +161,30 @@ export function Bills({ list, recent = false }) {
     </div>
   )
 }
-function Duration({ start }) {
+export function Duration({ start, countdown = false }) {
   const [now, set] = useState(Date.now)
+  const seconds = countdown
+    ? Math.min(3600, Math.max(0, Math.ceil((rentalEnd(start) - now) / 1000)))
+    : Math.max(0, Math.floor((now - new Date(start).getTime()) / 1000))
+  const expired = countdown && seconds === 0
   useEffect(() => {
+    if (expired) return
     const timer = setInterval(() => set(Date.now()), 1000)
     return () => clearInterval(timer)
-  }, [])
-  const seconds = Math.max(0, Math.floor((now - new Date(start).getTime()) / 1000))
+  }, [expired])
+  if (expired)
+    return (
+      <span className="owed" role="status">
+        Time’s up
+      </span>
+    )
   return (
     <span className="inline timer">
       <Clock3 size={15} />
       {[Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
         .map((n) => String(n).padStart(2, '0'))
         .join(':')}
+      {countdown && ' left'}
     </span>
   )
 }
@@ -190,6 +202,7 @@ export function Stations() {
         <div className="stations">
           {list.map((st) => {
             const session = data.sessions.find((s) => s.station_id === st.id && s.state !== 'closed')
+            const rental = session?.activity === PS5_HOUR
             return (
               <button
                 className="station card"
@@ -200,16 +213,20 @@ export function Stations() {
                 <div className="row">
                   <GameIcon game={st.kind} />
                   <span className={'tag dot ' + (session ? 'green' : 'gray')}>
-                    {!st.active ? 'Inactive' : session ? 'Active' : 'Available'}
+                    {!st.active ? 'Inactive' : rental ? '1 hour' : session ? 'Active' : 'Available'}
                   </span>
                 </div>
                 <h3>{st.name}</h3>
                 {session ? (
                   <div className="row details">
-                    <Duration start={session.opened_at} />
-                    <span>
-                      {session.matches.length} {session.matches.length === 1 ? 'match' : 'matches'}
-                    </span>
+                    <Duration start={session.opened_at} countdown={rental} />
+                    {rental ? (
+                      <span>{cash(session.rate)}</span>
+                    ) : (
+                      <span>
+                        {session.matches.length} {session.matches.length === 1 ? 'match' : 'matches'}
+                      </span>
+                    )}
                   </div>
                 ) : (
                   <div className="row link">
